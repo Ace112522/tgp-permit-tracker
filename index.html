@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TGP Babatngon Permit Tracker</title>
+<meta name="theme-color" content="#0b2a22">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+  /* Same family as the TGP Pharmacy News and PhilGEPS apps: dark hero with tabs, bright flat accents,
+     gradient number cards with flat icons, calm white cards for reading. Palette: forest green. */
+  :root { --night:#0b2a22; --night2:#134634; --bg:#f1f6f3; --card:#fff; --ink:#132a22; --muted:#587067; --line:#dfe9e4; --accent:#14866d;
+          --mint:#3ddc97; --lime:#b8f35a; --sun:#ffd23f; --coral:#ff5c5c; --orange:#ff9f1c; --sky:#3db8f5; --violet:#8e6cf0;
+          --over:#d92d20; --over-bg:#fff1f0; --soon:#c4560a; --soon-bg:#fff4e5; --come:#9a6b00; --come-bg:#fff9e0; --ok:#0f7a52; --ok-bg:#e5f6ee;
+          --prog:#5b43c6; --prog-bg:#f0ecff; --none:#5d6b66; --none-bg:#eef2f0; }
+  * { box-sizing:border-box; min-width:0; }
+  [hidden] { display:none !important; }
+  body { margin:0; font-family:"Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--ink); font-size:15px; line-height:1.5; }
+  .hero { background:radial-gradient(circle at 12% 0%, #1f6b4c 0, transparent 45%), radial-gradient(circle at 95% 120%, #2a7d3f 0, transparent 40%), linear-gradient(160deg, var(--night) 0%, var(--night2) 100%); color:#fff; padding:22px max(4vw,16px) 0; }
+  .hero-in { max-width:1180px; margin:auto; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 24px; }
+  .brand { display:flex; align-items:center; gap:14px; }
+  .brand svg { flex:none; }
+  .hero h1 { margin:0; font-size:28px; line-height:1.1; letter-spacing:-.01em; }
+  .hero h1 span { color:var(--lime); }
+  .hero .meta { margin:4px 0 0; opacity:.85; font-size:14px; }
+  .hero-tools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .hbtn { font:inherit; font-size:14px; font-weight:600; color:#fff; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.22); border-radius:10px; padding:8px 14px; cursor:pointer; min-height:40px; display:flex; align-items:center; gap:8px; }
+  .hbtn:hover { background:rgba(255,255,255,.18); }
+  .hbtn.go { background:var(--mint); color:#06301f; border-color:var(--mint); }
+  .savest { font-size:12.5px; opacity:.85; }
+  .savest.warn { color:var(--sun); opacity:1; font-weight:600; }
+  .tabs { max-width:1180px; margin:18px auto 0; display:flex; gap:4px; overflow-x:auto; }
+  .tabs button { font:inherit; font-size:15px; font-weight:600; color:#c4e6d6; background:transparent; border:0; border-radius:12px 12px 0 0; padding:12px 18px; cursor:pointer; white-space:nowrap; min-height:44px; display:flex; align-items:center; gap:8px; }
+  .tabs button:hover { color:#fff; background:rgba(255,255,255,.07); }
+  .tabs button[aria-selected=true] { background:var(--bg); color:var(--ink); }
+  .tabs button, .hbtn, .sacts .sbtn, .acts .sbtn { flex:none; }
+  @media (max-width:600px) { .cd, .cd-axis { grid-template-columns:minmax(0,1fr); gap:4px; } .cd-axis > div:first-child { display:none; } .cd .bar { margin-bottom:8px; } }
+  .tabs .n { font-size:12px; background:rgba(255,255,255,.14); border-radius:999px; padding:0 8px; }
+  .tabs button[aria-selected=true] .n { background:var(--night2); color:#fff; }
+  .tabs .n.red { background:var(--coral); color:#fff; }
+  main { max-width:1180px; margin:auto; padding:20px max(4vw,16px) 48px; display:grid; gap:18px; grid-template-columns:minmax(0,1fr); }
+  section.card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:20px 22px; box-shadow:0 1px 2px rgba(11,42,34,.04); }
+  h2 { margin:0 0 4px; font-size:19px; letter-spacing:-.01em; display:flex; align-items:center; gap:8px; }
+  .sub2 { margin:0 0 14px; color:var(--muted); font-size:14px; }
+  .muted { color:var(--muted); font-size:13px; }
+  /* ⓘ hover tips */
+  .tip { display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:50%; font-size:12px; font-weight:700; font-style:normal; background:rgba(19,70,52,.1); color:var(--accent); cursor:help; position:relative; flex:none; vertical-align:1px; }
+  .kpi .tip { background:rgba(255,255,255,.25); color:#fff; }
+  .tip:hover::after, .tip:focus::after { content:attr(data-tip); position:absolute; left:50%; top:calc(100% + 8px); transform:translateX(-50%); width:max-content; max-width:280px; background:#0b2a22; color:#fff; font-size:13px; font-weight:400; line-height:1.45; padding:9px 12px; border-radius:10px; box-shadow:0 8px 20px rgba(0,0,0,.25); z-index:50; white-space:normal; text-align:left; }
+  .tip:hover::before, .tip:focus::before { content:""; position:absolute; top:calc(100% + 2px); left:50%; transform:translateX(-50%); border:6px solid transparent; border-bottom-color:#0b2a22; z-index:51; }
+  /* Alert */
+  .alert { display:flex; gap:14px; align-items:center; background:var(--over-bg); border:1px solid #fecdca; border-left:6px solid var(--over); border-radius:14px; padding:12px 18px; font-size:14.5px; color:#7a271a; }
+  .alert b { color:#5c1a12; }
+  .alert .sbtn { margin-left:auto; }
+  .alert.amber { background:var(--soon-bg); border-color:#fedcb4; border-left-color:var(--orange); color:#6b3405; }
+  .alert.amber b { color:#4d2503; }
+  .guess { display:flex; gap:12px; align-items:flex-start; background:#fff; border:1px solid var(--line); border-left:5px solid var(--sun); border-radius:12px; padding:12px 16px; font-size:14px; }
+  .guess button { margin-left:auto; }
+  /* Banner text takes the free space and wraps; the button keeps its full size and drops below on narrow windows. */
+  .alert, .guess { flex-wrap:wrap; }
+  .alert > div, .guess > div { flex:1 1 260px; }
+  .alert > span, .guess > span { flex:none; }
+  .alert .sbtn, .guess .sbtn { flex:none; margin-left:auto; }
+  /* Number cards */
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(168px,1fr)); gap:12px; }
+  .kpi { border-radius:16px; padding:14px 16px; color:#fff; position:relative; overflow:hidden; cursor:pointer; transition:transform .12s, box-shadow .12s; border:0; font:inherit; text-align:left; }
+  .kpi:hover { transform:translateY(-2px); box-shadow:0 6px 16px rgba(11,42,34,.2); }
+  .kpi::after { content:""; position:absolute; right:-26px; top:-26px; width:90px; height:90px; border-radius:50%; background:rgba(255,255,255,.1); pointer-events:none; }
+  .kpi .hd { display:flex; align-items:center; gap:10px; }
+  .kpi .hd svg { width:42px; height:42px; flex:none; }
+  .kpi .k { font-size:13px; font-weight:600; opacity:.95; display:flex; align-items:center; gap:6px; white-space:nowrap; }
+  .kpi .v { font-size:32px; font-weight:800; line-height:1.1; }
+  .kpi .s { font-size:12.5px; opacity:.9; margin-top:6px; min-height:18px; }
+  .kpi.zero { filter:saturate(.35); opacity:.75; }
+  .k-over { background:linear-gradient(150deg,#d92d20,#ff6b4a); } .k-soon { background:linear-gradient(150deg,#d9620b,#ffa53d); }
+  .k-come { background:linear-gradient(150deg,#b38200,#f0c11d); } .k-prog { background:linear-gradient(150deg,#5b43c6,#8e6cf0); }
+  .k-ok { background:linear-gradient(150deg,#0f7a52,#2fc489); } .k-none { background:linear-gradient(150deg,#3e4d48,#6f817a); }
+  /* Spotlight + January path */
+  .two { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:18px; }
+  @media (max-width:900px) { .two { grid-template-columns:minmax(0,1fr); } }
+  .spot { background:linear-gradient(150deg,var(--night),#17543d); color:#fff; border-radius:16px; padding:20px 22px; display:grid; grid-template-columns:auto 1fr; gap:18px; align-items:center; position:relative; overflow:hidden; }
+  .spot::before { content:""; position:absolute; right:-40px; bottom:-60px; width:200px; height:200px; border-radius:50%; background:rgba(61,220,151,.12); }
+  .spot .lab { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--lime); font-weight:700; }
+  .spot .nm { font-size:21px; font-weight:700; line-height:1.25; margin:2px 0 4px; }
+  .spot .dt { opacity:.85; font-size:14px; }
+  .spot .sacts { margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; position:relative; }
+  .spot .tip { background:rgba(255,255,255,.2); color:#fff; }
+  .ring { position:relative; width:128px; height:128px; }
+  .ring svg { width:128px; height:128px; transform:rotate(-90deg); }
+  .ring .num { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; }
+  .ring .num b { font-size:38px; font-weight:800; }
+  .ring .num span { font-size:12.5px; opacity:.85; margin-top:4px; }
+  .path { display:flex; flex-direction:column; gap:0; }
+  .step { display:grid; grid-template-columns:34px 1fr auto; gap:12px; align-items:center; padding:8px 0; position:relative; cursor:pointer; }
+  .step:not(:last-child)::after { content:""; position:absolute; left:16px; top:40px; bottom:-8px; width:2px; background:var(--line); }
+  .step .no { width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:800; color:#fff; z-index:1; }
+  .step .t { font-weight:600; line-height:1.3; } .step .w { font-size:12.5px; color:var(--muted); }
+  .step:hover .t { color:var(--accent); }
+  /* Countdown chart */
+  .cd { display:grid; grid-template-columns:minmax(150px,260px) 1fr; gap:6px 14px; align-items:center; }
+  .cd .nm { font-size:14px; font-weight:600; line-height:1.25; cursor:pointer; display:flex; align-items:center; gap:8px; }
+  .cd .nm:hover { color:var(--accent); }
+  .cd .nm i { width:10px; height:10px; border-radius:3px; flex:none; }
+  .cd .bar { position:relative; height:28px; background:#f3f7f5; border-radius:8px; overflow:visible; }
+  .cd .fill { position:absolute; left:0; top:0; bottom:0; border-radius:8px; min-width:6px; }
+  .cd .bl { position:absolute; top:0; bottom:0; display:flex; align-items:center; font-size:12.5px; font-weight:600; white-space:nowrap; padding-left:8px; }
+  .cd-axis { display:grid; grid-template-columns:minmax(150px,260px) 1fr; gap:14px; margin-top:6px; }
+  .cd-axis .ax { position:relative; height:18px; font-size:11.5px; color:var(--muted); }
+  .cd-axis .ax span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
+  .cd-axis .ax span:first-child { transform:none; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; font-size:12.5px; color:var(--muted); margin-top:12px; }
+  .legend i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+  /* Pills, buttons */
+  .pill { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:2px 10px; font-size:12.5px; font-weight:700; white-space:nowrap; }
+  .st-over { background:var(--over-bg); color:var(--over); } .st-soon { background:var(--soon-bg); color:var(--soon); }
+  .st-come { background:var(--come-bg); color:var(--come); } .st-ok { background:var(--ok-bg); color:var(--ok); }
+  .st-prog { background:var(--prog-bg); color:var(--prog); } .st-none { background:var(--none-bg); color:var(--none); } .st-na { background:#f3f3f3; color:#888; }
+  .est { display:inline-block; font-size:11.5px; font-weight:700; color:#8a6100; background:#fff4cc; border-radius:5px; padding:0 6px; margin-left:6px; vertical-align:1px; }
+  .gs { display:inline-block; font-size:11.5px; font-weight:700; color:#8a6100; background:#fff4cc; border-radius:5px; padding:0 6px; }
+  .sbtn { font:inherit; font-size:13.5px; font-weight:600; border:1px solid var(--line); background:#fff; border-radius:9px; padding:7px 13px; cursor:pointer; color:var(--ink); white-space:nowrap; min-height:36px; }
+  .sbtn:hover { border-color:#b9d8c9; background:#f6fbf8; }
+  .sbtn.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .sbtn.primary:hover { background:#0f705b; }
+  .sbtn.ghost { background:transparent; color:#fff; border-color:rgba(255,255,255,.35); }
+  .sbtn.ghost:hover { background:rgba(255,255,255,.12); }
+  .sbtn.danger { color:var(--over); }
+  /* Documents list */
+  .filters { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .chip { font:inherit; font-size:13.5px; font-weight:600; border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 14px; cursor:pointer; color:var(--ink); display:inline-flex; align-items:center; gap:6px; }
+  .chip.on { background:var(--night2); color:#fff; border-color:var(--night2); }
+  .chip .c { font-size:12px; opacity:.75; }
+  .search { margin-left:auto; font:inherit; font-size:14px; border:1px solid var(--line); border-radius:999px; padding:7px 14px; width:240px; background:#fff; }
+  .grp-h { margin:18px 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); font-weight:700; display:flex; align-items:center; gap:8px; }
+  .grp-h i { width:12px; height:12px; border-radius:4px; }
+  .doc { background:#fff; border:1px solid var(--line); border-radius:14px; margin-bottom:10px; overflow:hidden; border-left:6px solid var(--line); }
+  .doc.s-over { border-left-color:var(--over); } .doc.s-soon { border-left-color:var(--orange); } .doc.s-come { border-left-color:var(--sun); }
+  .doc.s-ok { border-left-color:#2fc489; } .doc.s-prog { border-left-color:var(--violet); } .doc.s-none { border-left-color:#aab8b2; } .doc.s-na { opacity:.6; }
+  .doc-top { display:grid; grid-template-columns:48px minmax(0,1fr) auto; gap:14px; align-items:center; padding:12px 16px; cursor:pointer; }
+  .doc-top:hover { background:#fafdfb; }
+  .doc-top svg { width:48px; height:48px; display:block; }
+  .doc .nm { font-weight:700; font-size:16px; line-height:1.3; }
+  .doc .ag { font-size:13px; color:var(--muted); }
+  .doc .vb { height:6px; border-radius:999px; background:#edf3f0; margin-top:7px; overflow:hidden; max-width:420px; }
+  .doc .vb div { height:100%; border-radius:999px; }
+  .doc .right { text-align:right; display:flex; flex-direction:column; align-items:flex-end; gap:4px; }
+  .doc .cnt { font-size:22px; font-weight:800; line-height:1; white-space:nowrap; }
+  .doc .cnt small { font-size:13px; font-weight:600; color:var(--muted); }
+  .doc .exp { font-size:12.5px; color:var(--muted); white-space:nowrap; }
+  .doc .chev { color:var(--muted); font-size:12px; transition:transform .2s; display:inline-block; }
+  .doc.open .chev { transform:rotate(180deg); }
+  .doc-body { border-top:1px dashed var(--line); padding:16px 18px 18px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:18px 26px; background:#fcfefd; }
+  @media (max-width:820px) { .doc-body { grid-template-columns:minmax(0,1fr); } .search { width:100%; margin-left:0; } }
+  .doc-body h4 { margin:0 0 6px; font-size:12.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); display:flex; align-items:center; gap:6px; }
+  .fields { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .fields label { font-size:12.5px; color:var(--muted); font-weight:600; display:flex; flex-direction:column; gap:3px; }
+  input[type=date], input[type=number], input[type=text], select, textarea { font:inherit; font-size:14px; border:1px solid var(--line); border-radius:8px; padding:7px 9px; width:100%; background:#fff; color:var(--ink); }
+  textarea { min-height:78px; resize:vertical; }
+  .facts { font-size:14px; display:grid; gap:8px; }
+  .facts div b { display:block; font-size:12.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+  .checks { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+  .checks label { display:flex; gap:9px; align-items:flex-start; font-size:14px; cursor:pointer; padding:4px 6px; border-radius:7px; }
+  .checks label:hover { background:#f1f8f4; }
+  .checks input { width:18px; height:18px; margin:1px 0 0; accent-color:var(--accent); flex:none; }
+  .checks .done span { text-decoration:line-through; color:var(--muted); }
+  .cprog { display:flex; align-items:center; gap:10px; font-size:13px; color:var(--muted); margin-bottom:6px; }
+  .cprog .b { flex:1; height:8px; border-radius:999px; background:#edf3f0; overflow:hidden; } .cprog .b div { height:100%; background:var(--mint); border-radius:999px; }
+  .acts { display:flex; flex-wrap:wrap; gap:8px; grid-column:1 / -1; padding-top:6px; border-top:1px solid var(--line); }
+  .renewbox { grid-column:1 / -1; background:var(--ok-bg); border:1px solid #bfe6d2; border-radius:12px; padding:12px 14px; display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; }
+  .renewbox label { font-size:12.5px; color:var(--ok); font-weight:700; display:flex; flex-direction:column; gap:3px; }
+  .hist { font-size:13px; color:var(--muted); margin:0; padding-left:18px; }
+  .empty { text-align:center; color:var(--muted); padding:28px; }
+  /* Calendar */
+  .months { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+  .mon { border:1px solid var(--line); border-radius:14px; padding:12px 14px; background:#fff; min-height:120px; }
+  .mon.now { border:2px solid var(--accent); }
+  .mon.busy { background:linear-gradient(180deg,#fff 0,#fff 70%,#f2faf6 100%); }
+  .mon h3 { margin:0 0 8px; font-size:15px; display:flex; justify-content:space-between; align-items:center; }
+  .mon h3 .c { font-size:12px; background:var(--none-bg); color:var(--none); border-radius:999px; padding:0 8px; }
+  .mon h3 .c.hot { background:var(--over-bg); color:var(--over); }
+  .ev { display:flex; gap:8px; align-items:flex-start; font-size:13.5px; padding:5px 7px; border-radius:8px; margin-bottom:4px; cursor:pointer; line-height:1.3; }
+  .ev:hover { filter:brightness(.97); }
+  .ev .d { font-weight:800; min-width:24px; text-align:center; }
+  .ev.start { background:transparent; border:1px dashed var(--line); color:var(--muted); }
+  .mon.overdue { border-color:#fecdca; background:var(--over-bg); }
+  /* Add form */
+  .addf { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; align-items:end; }
+  .addf label { font-size:12.5px; color:var(--muted); font-weight:600; display:flex; flex-direction:column; gap:3px; }
+  .toast { position:fixed; bottom:22px; left:50%; transform:translateX(-50%); background:var(--night); color:#fff; padding:10px 18px; border-radius:12px; font-size:14px; box-shadow:0 8px 24px rgba(0,0,0,.25); z-index:99; }
+  /* Backup & move */
+  .mv { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:14px; }
+  .mvc { border:1px solid var(--line); border-radius:14px; padding:16px 18px; background:#fff; display:flex; flex-direction:column; gap:10px; }
+  .mvc h3 { margin:0; font-size:16px; display:flex; align-items:center; gap:10px; }
+  .mvc h3 svg { width:40px; height:40px; flex:none; }
+  .mvc p { margin:0; font-size:14px; color:var(--muted); }
+  .mvc .sbtn { align-self:flex-start; min-height:44px; font-size:14.5px; }
+  .mvsteps { margin:0; padding-left:20px; font-size:14px; display:grid; gap:4px; }
+  .imp { margin-bottom:14px; border:2px solid var(--sun); background:#fffbea; border-radius:14px; padding:14px 16px; display:grid; gap:10px; font-size:14.5px; }
+  .imp .row { display:flex; flex-wrap:wrap; gap:8px; }
+  .verline { text-align:center; font-size:12px; color:var(--muted); padding:0 16px 24px; }
+  /* Phone */
+  @media (max-width:600px) {
+    .hero { padding-top:14px; }
+    .brand svg { width:44px; height:44px; }
+    .hero h1 { font-size:22px; }
+    .hero .meta { font-size:12.5px; }
+    .hero-tools { width:100%; }
+    .hero-tools .hbtn { flex:1 1 auto; justify-content:center; padding:8px 10px; font-size:13.5px; }
+    .savest { width:100%; }
+    .tabs { margin-top:12px; }
+    .tabs button { padding:10px 13px; font-size:14px; }
+    main { padding:14px 12px 32px; gap:14px; }
+    section.card { padding:16px 14px; }
+    .kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+    .kpi { padding:12px; } .kpi .v { font-size:28px; } .kpi .hd svg { width:34px; height:34px; } .kpi .k { white-space:normal; }
+    .spot { grid-template-columns:minmax(0,1fr); justify-items:start; padding:18px 16px; }
+    .doc-top { grid-template-columns:40px minmax(0,1fr); gap:10px; padding:12px; }
+    .doc-top svg { width:40px; height:40px; }
+    .doc .right { grid-column:2; flex-direction:row; align-items:center; justify-content:flex-start; flex-wrap:wrap; gap:4px 10px; text-align:left; }
+    .doc .cnt { font-size:18px; }
+    .fields { grid-template-columns:minmax(0,1fr); }
+    input[type=date], input[type=number], input[type=text], select, textarea { font-size:16px; min-height:42px; }
+    .step { grid-template-columns:34px minmax(0,1fr); } .step .pill { grid-column:2; justify-self:start; }
+    .tip:hover::after, .tip:focus::after { max-width:220px; }
+    .cd, .cd-axis { grid-template-columns:minmax(0,1fr); gap:4px; } .cd-axis > div:first-child { display:none; } .cd .bar { margin-bottom:8px; }
+  }
+  #printable { display:none; }
+  @media print {
+    body { background:#fff; font-size:12px; }
+    .hero, main > *:not(#printable), .toast { display:none !important; }
+    #printable { display:block !important; }
+    #printable table { width:100%; border-collapse:collapse; }
+    #printable th, #printable td { border:1px solid #bbb; padding:5px 7px; text-align:left; vertical-align:top; }
+    #printable th { background:#e5f6ee; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="hero-in">
+    <div class="brand">
+      <svg width="58" height="58" viewBox="0 0 64 64" aria-hidden="true">
+        <rect width="64" height="64" rx="16" fill="#1d6a4c"/>
+        <path d="M16 0h20a40 40 0 0 1-36 36V16A16 16 0 0 1 16 0z" fill="#2a8a62" opacity=".55"/>
+        <rect x="14" y="12" width="28" height="38" rx="5" fill="#fff"/>
+        <path d="M20 22h16M20 28h16M20 34h10" stroke="#9fd9bf" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="25" cy="43" r="4" fill="#ff5c5c"/>
+        <circle cx="44" cy="42" r="13" fill="#ffd23f"/><circle cx="44" cy="42" r="9.5" fill="#fff"/>
+        <path d="M44 36.5V42l4 2.5" stroke="#0b2a22" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+      </svg>
+      <div>
+        <h1>TGP Babatngon <span>Permit Tracker</span></h1>
+        <p class="meta" id="hdr-meta">Permits, licences and certificates to renew</p>
+      </div>
+    </div>
+    <div class="hero-tools">
+      <span class="savest" id="savest"></span>
+      <button class="hbtn" id="btn-ics" title="Download a calendar file with reminders for your phone or Google Calendar">📅 Add reminders to my phone</button>
+      <button class="hbtn" id="btn-print" title="Print a one-page list of all your documents">🖨 Print list</button>
+    </div>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-tab="overview" aria-selected="true">🏠 Overview</button>
+    <button role="tab" data-tab="docs" aria-selected="false">📄 My documents <span class="n" id="n-docs"></span></button>
+    <button role="tab" data-tab="cal" aria-selected="false">🗓 Year calendar</button>
+    <button role="tab" data-tab="add" aria-selected="false">＋ Add a document</button>
+    <button role="tab" data-tab="move" aria-selected="false">⇄ Backup &amp; move</button>
+  </nav>
+</header>
+
+<main id="main"></main>
+<div id="printable"></div>
+<p class="verline" id="verline"></p>
+<input type="file" id="imp-file" accept=".json,application/json,text/plain" hidden>
+
+<script src="modules/catalog.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const CAT = window.PERMIT_CATALOG || [];
+  const GROUPS = window.PERMIT_GROUPS || {};
+  const CATBY = Object.fromEntries(CAT.map(c => [c.id, c]));
+  const LSKEY = 'tgp-permit-tracker-v1';
+  const API = '/api/docs';
+  const APP_VERSION = '2026-12-08';
+  // HOSTED = the installed phone app (opened from its https web address). Data then lives only on that phone.
+  const HOSTED = location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname);
+
+  // ---------- Dates ----------
+  const pad = n => String(n).padStart(2, '0');
+  const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const parse = s => { if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return null; const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+  const today = (() => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth(), t.getDate()); })();
+  const daysTo = s => { const d = parse(s); return d ? Math.round((d - today) / 86400000) : null; };
+  const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const MONL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const fmt = s => { const d = parse(s); return d ? d.getDate() + ' ' + MON[d.getMonth()] + ' ' + d.getFullYear() : ''; };
+  const fmtLong = s => { const d = parse(s); return d ? DAY[d.getDay()] + ', ' + d.getDate() + ' ' + MONL[d.getMonth()] + ' ' + d.getFullYear() : ''; };
+  const addMonths = (s, m) => { const d = parse(s) || new Date(today); const day = d.getDate(); const r = new Date(d.getFullYear(), d.getMonth() + m, 1); r.setDate(Math.min(day, new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate())); return iso(r); };
+  const humanDays = n => { const a = Math.abs(n); if (a < 60) return a + (a === 1 ? ' day' : ' days'); const mo = Math.round(a / 30.4); if (mo < 24) return mo + ' months'; return (a / 365).toFixed(1).replace('.0', '') + ' years'; };
+
+  // ---------- State ----------
+  let store = { version: 1, app: 'TGP Babatngon Permit Tracker', updatedAt: null, docs: [] };
+  let mode = HOSTED ? 'phone' : 'server';   // 'server' = saved to data\documents.json, 'phone' = installed phone app, 'local' = this browser only
+  let ui = { tab: 'overview', filter: 'action', q: '', open: {}, renewing: null, guessHidden: false };
+  try { ui.guessHidden = localStorage.getItem(LSKEY + '-guess') === '1'; } catch (e) {}
+
+  function meta(rec) {
+    const c = CATBY[rec.id];
+    if (c) return c;
+    return { id: rec.id, name: rec.name, group: rec.group || 'other', agency: rec.agency || '', cycle: +rec.cycle || 0, warn: +rec.warnDays || 60,
+             validity: rec.validity || '', window: '', where: rec.where || '', reqs: rec.reqs || [], custom: true, forBidding: !!rec.forBidding };
+  }
+  function blankFor(c) {
+    return { id: c.id, name: c.name, agency: c.agency, group: c.group, expires: c.defaultExpires || '', estimated: !!c.defaultExpires && !c.exactDate, issued: '',
+             status: 'active', forBidding: !!c.forBidding, warnDays: c.warn, note: c.defaultNote || '', checklist: {}, history: [] };
+  }
+  function merge(saved) {
+    const byId = {}; (saved.docs || []).forEach(d => { if (d && d.id) byId[d.id] = d; });
+    const out = CAT.map(c => Object.assign(blankFor(c), byId[c.id] || {}, { name: (byId[c.id] && byId[c.id].name) || c.name, agency: c.agency, group: c.group, forBidding: !!c.forBidding }));
+    (saved.docs || []).forEach(d => { if (d && d.id && !CATBY[d.id]) out.push(Object.assign({ status: 'active', checklist: {}, history: [], warnDays: 60, forBidding: false }, d, { custom: true })); });
+    out.forEach(d => { if (!d.checklist || typeof d.checklist !== 'object') d.checklist = {}; if (!Array.isArray(d.history)) d.history = []; d.forBidding = !!d.forBidding; });
+    return Object.assign({}, store, saved, { docs: out });
+  }
+
+  // ---------- Status ----------
+  // over: expired · soon: ≤30 days · come: inside your reminder window · ok · prog: renewal filed · none: no date yet · na: not needed
+  const ST = {
+    over: { label: 'Overdue', cls: 'st-over', color: '#d92d20' }, soon: { label: 'Due within 30 days', cls: 'st-soon', color: '#ff8a1c' },
+    come: { label: 'Coming up', cls: 'st-come', color: '#f0b429' }, prog: { label: 'Renewal in progress', cls: 'st-prog', color: '#8e6cf0' },
+    ok: { label: 'All good', cls: 'st-ok', color: '#2fc489' }, none: { label: 'No date yet', cls: 'st-none', color: '#9aaaa3' }, na: { label: 'Not needed', cls: 'st-na', color: '#c8c8c8' }
+  };
+  function statusOf(d) {
+    if (d.status === 'na') return 'na';
+    if (d.status === 'inprogress') return 'prog';
+    const n = daysTo(d.expires);
+    if (n == null) return 'none';
+    if (n < 0) return 'over';
+    if (n <= 30) return 'soon';
+    if (n <= (+d.warnDays || meta(d).warn || 60)) return 'come';
+    return 'ok';
+  }
+  const ACTION = new Set(['over', 'soon', 'come', 'prog', 'none']);
+  const active = () => store.docs.filter(d => d.status !== 'na');
+  const sortByDate = arr => arr.slice().sort((a, b) => (daysTo(a.expires) ?? 1e9) - (daysTo(b.expires) ?? 1e9) || a.name.localeCompare(b.name));
+  function countdownText(d) {
+    const n = daysTo(d.expires);
+    if (n == null) return { big: '', small: '✍ type the expiry date' };
+    if (n < 0) return { big: humanDays(n), small: 'overdue' };
+    if (n === 0) return { big: 'Today', small: 'expires today' };
+    return { big: humanDays(n), small: 'left' };
+  }
+
+  // ---------- Icons (flat, Kurzgesagt-like) ----------
+  const TILE = c => '<rect width="64" height="64" rx="16" fill="' + c + '"/><path d="M16 0h20a40 40 0 0 1-36 36V16A16 16 0 0 1 16 0z" fill="#fff" opacity=".14"/><ellipse cx="32" cy="56" rx="18" ry="3" fill="#000" opacity=".15"/>';
+  const ART = {
+    muni: '<path d="M14 26L32 14l18 12z" fill="#fff"/><rect x="16" y="27" width="32" height="4" fill="#d9f5e8"/><path d="M19 31v14M27 31v14M37 31v14M45 31v14" stroke="#fff" stroke-width="4"/><rect x="13" y="45" width="38" height="5" rx="1.5" fill="#fff"/><circle cx="32" cy="22" r="2.6" fill="#ffd23f"/>',
+    firehealth: '<path d="M32 12c4 8 13 12 13 24a13 13 0 0 1-26 0c0-6 3-9 6-12 0 5 2 7 4 7-1-7 0-13 3-19z" fill="#ffd23f"/><path d="M32 30c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-5 3-6 0 2 1 3 2 3 0-3 0-5 1-8z" fill="#fff"/>',
+    fda: '<rect x="16" y="14" width="32" height="38" rx="5" fill="#fff"/><rect x="28" y="22" width="8" height="20" rx="2" fill="#ff5c5c"/><rect x="22" y="28" width="20" height="8" rx="2" fill="#ff5c5c"/><rect x="24" y="10" width="16" height="7" rx="3" fill="#ffd23f"/>',
+    people: '<rect x="12" y="16" width="40" height="30" rx="5" fill="#fff"/><circle cx="25" cy="29" r="5.5" fill="#ffd23f"/><path d="M17 41a8 8 0 0 1 16 0z" fill="#ffd23f"/><path d="M37 26h10M37 31h10M37 36h6" stroke="#c7b8ff" stroke-width="3" stroke-linecap="round"/>',
+    tax: '<path d="M18 12h28v40l-4-3-4 3-4-3-4 3-4-3-4 3-4-3z" fill="#fff"/><path d="M24 22h16M24 28h16M24 34h10" stroke="#f5d27a" stroke-width="3" stroke-linecap="round"/><circle cx="44" cy="44" r="9" fill="#14866d"/><path d="M44 39v10M41 41.5h4.5a2 2 0 0 1 0 4H42" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>',
+    employer: '<circle cx="24" cy="25" r="7" fill="#fff"/><path d="M12 47a12 12 0 0 1 24 0z" fill="#fff"/><circle cx="41" cy="27" r="6" fill="#ffd23f"/><path d="M31 47a10 10 0 0 1 20 0z" fill="#ffd23f"/>',
+    bidding: '<g transform="rotate(-35 30 28)"><rect x="18" y="17" width="24" height="11" rx="3" fill="#fff"/><rect x="28" y="27" width="4" height="22" rx="2" fill="#ffd23f"/></g><rect x="34" y="44" width="18" height="6" rx="2" fill="#fff"/>',
+    other: '<path d="M18 12h20l10 10v30H18z" fill="#fff"/><path d="M38 12v10h10z" fill="#d9e3df"/><path d="M24 30h18M24 36h18M24 42h12" stroke="#b6c7c0" stroke-width="3" stroke-linecap="round"/>'
+  };
+  const gIcon = g => '<svg viewBox="0 0 64 64" aria-hidden="true">' + TILE((GROUPS[g] || GROUPS.other).color) + (ART[g] || ART.other) + '</svg>';
+  const KT = '<rect width="64" height="64" rx="16" fill="#fff" opacity=".2"/>';
+  const KART = {
+    over: '<path d="M32 12L54 50H10z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><rect x="29.5" y="25" width="5" height="14" rx="2.5" fill="#d92d20"/><circle cx="32" cy="44" r="3" fill="#d92d20"/>',
+    soon: '<circle cx="32" cy="35" r="17" fill="#fff"/><path d="M15 19l7-6M49 19l-7-6" stroke="#ffd23f" stroke-width="5" stroke-linecap="round"/><path d="M32 35V25M32 35l7 4" stroke="#132a22" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="35" r="2.6" fill="#ff5c5c"/>',
+    come: '<rect x="12" y="16" width="40" height="34" rx="6" fill="#fff"/><rect x="12" y="16" width="40" height="10" rx="5" fill="#ffd23f"/><path d="M22 12v8M42 12v8" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="36" r="3" fill="#c49200"/><circle cx="32" cy="36" r="3" fill="#c49200"/><circle cx="40" cy="36" r="3" fill="#ff5c5c"/>',
+    prog: '<path d="M14 18h26l10 10v24H14z" fill="#fff"/><path d="M20 30h20M20 36h14" stroke="#c7b8ff" stroke-width="3" stroke-linecap="round"/><circle cx="46" cy="46" r="10" fill="#ffd23f"/><path d="M46 40v6l4 2" stroke="#5b43c6" stroke-width="2.6" stroke-linecap="round" fill="none"/>',
+    ok: '<path d="M32 10l18 7v13c0 12-8 20-18 24-10-4-18-12-18-24V17z" fill="#fff"/><path d="M23 32l6 6 12-13" stroke="#0f7a52" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>',
+    none: '<rect x="14" y="16" width="36" height="34" rx="6" fill="#fff"/><path d="M26 28a6 6 0 1 1 8 5.6c-1.5.6-2 1.6-2 3.4" stroke="#3e4d48" stroke-width="3.4" fill="none" stroke-linecap="round"/><circle cx="32" cy="43" r="2.4" fill="#3e4d48"/>'
+  };
+  const kIcon = k => '<svg viewBox="0 0 64 64" aria-hidden="true">' + KT + KART[k] + '</svg>';
+  const tip = t => '<i class="tip" tabindex="0" data-tip="' + esc(t) + '">i</i>';
+
+  // ---------- Save / load ----------
+  let saveTimer = null, lastSaved = null, saveErr = false;
+  function setSaveStatus() {
+    const el = $('#savest'); if (!el) return;
+    if (mode === 'phone') { el.className = 'savest'; el.textContent = lastSaved ? '✓ Saved on this phone ' + lastSaved.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '✓ Saved on this phone'; return; }
+    if (mode === 'local') { el.className = 'savest warn'; el.textContent = '⚠ Saved in this browser only. Open with "Open Permit Tracker.bat" to save on your PC.'; return; }
+    if (saveErr) { el.className = 'savest warn'; el.textContent = '⚠ Could not save. Is the helper window still open?'; return; }
+    el.className = 'savest'; el.textContent = lastSaved ? '✓ Saved on this PC ' + lastSaved.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '✓ Saved on this PC';
+  }
+  function payload() {
+    return JSON.stringify(Object.assign({}, store, { version: 1, app: 'TGP Babatngon Permit Tracker', updatedAt: new Date().toISOString(),
+      docs: store.docs.map(d => ({ id: d.id, name: d.name, agency: d.agency || meta(d).agency || '', group: d.group || meta(d).group, expires: d.expires || '', estimated: !!d.estimated,
+        issued: d.issued || '', status: d.status || 'active', forBidding: !!d.forBidding, warnDays: +d.warnDays || meta(d).warn || 60, note: d.note || '',
+        checklist: d.checklist || {}, history: d.history || [], custom: !!d.custom || undefined, cycle: d.custom ? (+d.cycle || 0) : undefined,
+        where: d.custom ? (d.where || '') : undefined, reqs: d.custom ? (d.reqs || []) : undefined })) }), null, 1);
+  }
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(async () => {
+      const body = payload();
+      try { localStorage.setItem(LSKEY, body); if (mode === 'phone') { lastSaved = new Date(); saveErr = false; } } catch (e) { saveErr = true; }
+      if (mode !== 'server') { setSaveStatus(); return; }
+      try {
+        const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Permit-Save': '1' }, body });
+        if (!r.ok) throw new Error(r.status);
+        saveErr = false; lastSaved = new Date();
+      } catch (e) { saveErr = true; }
+      setSaveStatus();
+    }, 350);
+  }
+  async function load() {
+    let saved = null;
+    if (mode === 'phone') { /* phone app: this phone's storage only */ }
+    else if (location.protocol.startsWith('http')) {
+      try { const r = await fetch(API, { cache: 'no-store' }); if (r.ok) saved = await r.json(); else mode = 'local'; } catch (e) { mode = 'local'; }
+    } else mode = 'local';
+    if (mode !== 'server' || !saved || !saved.docs) {
+      try { const ls = JSON.parse(localStorage.getItem(LSKEY) || 'null'); if (ls && ls.docs && (!saved || !saved.docs)) saved = ls; } catch (e) {}
+    }
+    store = merge(saved || {});
+    if (mode === 'server' && !(saved && saved.updatedAt)) save();   // create data\documents.json on first run
+  }
+
+  // ---------- Overview ----------
+  function kpis() {
+    const by = { over: [], soon: [], come: [], prog: [], ok: [], none: [] };
+    active().forEach(d => by[statusOf(d)].push(d));
+    const cards = [
+      ['over', 'k-over', 'Overdue', 'Expired already. Renew these first: you can be fined or closed.', 'over'],
+      ['soon', 'k-soon', 'Due in 30 days', 'Expires within the next 30 days. Start the paperwork now.', 'soon'],
+      ['come', 'k-come', 'Coming up', 'Inside its reminder window (each document has its own, e.g. 120 days for the FDA LTO). Get the requirements ready.', 'come'],
+      ['prog', 'k-prog', 'Being renewed', 'You marked these as filed and waiting for the new copy.', 'prog'],
+      ['ok', 'k-ok', 'All good', 'Valid and not due soon.', 'ok'],
+      ['none', 'k-none', 'Need a date', 'Type the expiry date printed on your copy so the app can count down.', 'none']
+    ];
+    return '<div class="kpis">' + cards.map(([k, cls, lab, t, f]) => {
+      const list = sortByDate(by[k]);
+      const sub = list.length ? esc(list.slice(0, 2).map(d => d.name.replace(/\s*\(.*\)$/, '')).join(', ')) + (list.length > 2 ? ' +' + (list.length - 2) : '') : (k === 'over' ? 'Nothing overdue 🎉' : '&nbsp;');
+      return '<button class="kpi ' + cls + (list.length ? '' : ' zero') + '" data-kpi="' + f + '"><div class="hd">' + kIcon(k) + '<div><div class="k">' + lab + ' ' + tip(t) + '</div><div class="v">' + list.length + '</div></div></div><div class="s">' + sub + '</div></button>';
+    }).join('') + '</div>';
+  }
+  function spotlight() {
+    const list = sortByDate(active().filter(d => d.expires && statusOf(d) !== 'prog'));
+    const d = list[0];
+    if (!d) return '<div class="spot"><div></div><div><div class="lab">Next renewal</div><div class="nm">Add your expiry dates to see what is next</div><div class="sacts"><button class="sbtn ghost" data-goto="docs">Open My documents</button></div></div></div>';
+    const n = daysTo(d.expires), c = meta(d);
+    const span = Math.max(30, +d.warnDays || c.warn || 60);
+    const frac = n < 0 ? 1 : Math.max(0.04, Math.min(1, 1 - n / span));
+    const col = ST[statusOf(d)].color, R = 54, C = 2 * Math.PI * R;
+    return '<div class="spot"><div class="ring"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="' + R + '" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12"/>' +
+      '<circle cx="64" cy="64" r="' + R + '" fill="none" stroke="' + col + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + (C * frac).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
+      '<div class="num"><b>' + (n < 0 ? Math.abs(n) : n) + '</b><span>' + (n < 0 ? 'days overdue' : n === 1 ? 'day left' : 'days left') + '</span></div></div>' +
+      '<div><div class="lab">Next renewal ' + tip('The document that expires soonest (not counting ones you marked as being renewed).') + '</div><div class="nm">' + esc(d.name) + (d.estimated ? '<span class="est">estimated date</span>' : '') + '</div>' +
+      '<div class="dt">' + (n < 0 ? 'Expired ' : 'Expires ') + fmtLong(d.expires) + '<br>' + esc(c.where || c.agency || '') + '</div>' +
+      '<div class="sacts"><button class="sbtn ghost" data-open="' + esc(d.id) + '">See checklist</button><button class="sbtn ghost" data-prog="' + esc(d.id) + '">I filed it</button></div></div></div>';
+  }
+  const PATH = ['brgy-clearance', 'cedula', 'sanitary', 'fsic', 'mayors-permit'];
+  function janPath() {
+    const steps = PATH.map(id => store.docs.find(d => d.id === id)).filter(d => d && d.status !== 'na');
+    const words = { 'brgy-clearance': 'Barangay hall', cedula: 'Municipal Treasurer', sanitary: 'Rural Health Unit', fsic: 'BFP (often at the one-stop shop)', 'mayors-permit': 'BPLO, by 20 January' };
+    const y = today.getMonth() === 0 ? today.getFullYear() : today.getFullYear() + 1;
+    return '<section class="card"><h2>🗺 January renewal path ' + tip('Your town\'s permits all end on 31 December. Each one is needed for the next, so do them in this order. Click a step to open its checklist.') + '</h2>' +
+      '<p class="sub2">Renew the Mayor\'s permit by <b>20 January ' + y + '</b> to avoid the 25% surcharge. Do the steps top to bottom.</p><div class="path">' +
+      steps.map((d, i) => { const s = statusOf(d); const done = s === 'ok';
+        return '<div class="step" data-open="' + esc(d.id) + '"><div class="no" style="background:' + (done ? '#2fc489' : ST[s].color) + '">' + (done ? '✓' : i + 1) + '</div>' +
+          '<div><div class="t">' + esc(d.name) + '</div><div class="w">' + esc(words[d.id] || '') + '</div></div><span class="pill ' + ST[s].cls + '">' + ST[s].label + '</span></div>'; }).join('') + '</div></section>';
+  }
+  function chart() {
+    const list = sortByDate(active().filter(d => d.expires && d.group !== 'employer'));
+    const noDate = active().filter(d => !d.expires).length;
+    if (!list.length) return '<section class="card"><h2>⏳ Countdown</h2><div class="empty">No dates yet. Add expiry dates in <a href="#" data-goto="docs">My documents</a>.</div></section>';
+    const MAX = 365;
+    const rows = list.map(d => {
+      const n = daysTo(d.expires), s = statusOf(d), col = ST[s].color, g = (GROUPS[d.group] || GROUPS.other).color;
+      const w = n < 0 ? 100 : Math.max(1.5, Math.min(100, n / MAX * 100));
+      const label = n < 0 ? 'Overdue ' + humanDays(n) + ' · ' + fmt(d.expires) : (n > MAX ? 'beyond 1 year · ' : humanDays(n) + ' · ') + fmt(d.expires);
+      const inside = w > 55;
+      return '<div class="nm" data-open="' + esc(d.id) + '"><i style="background:' + g + '"></i>' + esc(d.name) + '</div>' +
+        '<div class="bar"><div class="fill" style="width:' + w + '%;background:' + (n < 0 ? 'repeating-linear-gradient(45deg,#d92d20 0 8px,#ff6b4a 8px 16px)' : col) + '"></div>' +
+        '<div class="bl" style="' + (inside ? 'left:0;color:#fff' : 'left:' + w + '%;color:var(--ink)') + '">' + label + (s === 'prog' ? ' · being renewed' : '') + '</div></div>';
+    }).join('');
+    const ticks = [0, 3, 6, 9, 12].map(m => '<span style="left:' + (m / 12 * 100) + '%">' + (m === 0 ? 'Today' : MON[(today.getMonth() + m) % 12]) + '</span>').join('');
+    return '<section class="card"><h2>⏳ Countdown ' + tip('Each bar is the time left before a document expires. Short bars need attention first. Monthly employer payments are left out here; see the calendar.') + '</h2>' +
+      '<p class="sub2">Shortest bar = renew first. Click a name to open it.</p><div class="cd">' + rows + '</div>' +
+      '<div class="cd-axis"><div></div><div class="ax">' + ticks + '</div></div>' +
+      '<div class="legend">' + ['over', 'soon', 'come', 'prog', 'ok'].map(k => '<span><i style="background:' + ST[k].color + '"></i>' + ST[k].label + '</span>').join('') + '</div>' +
+      (noDate ? '<p class="muted" style="margin:10px 0 0">' + noDate + ' document' + (noDate > 1 ? 's have' : ' has') + ' no date yet. <a href="#" data-kpi="none">Add the dates</a>.</p>' : '') + '</section>';
+  }
+  function alertBar() {
+    const over = sortByDate(active().filter(d => statusOf(d) === 'over'));
+    const soon = sortByDate(active().filter(d => statusOf(d) === 'soon'));
+    if (over.length) return '<div class="alert"><span style="font-size:24px">⚠️</span><div><b>' + over.length + ' overdue:</b> ' + over.slice(0, 4).map(d => esc(d.name) + ' (' + humanDays(daysTo(d.expires)) + ' ago)').join(', ') + (over.length > 4 ? '…' : '') + '</div><button class="sbtn" data-kpi="over">Show them</button></div>';
+    if (soon.length) return '<div class="alert amber"><span style="font-size:24px">⏰</span><div><b>' + soon.length + ' due within 30 days:</b> ' + soon.slice(0, 4).map(d => esc(d.name) + ' (' + fmt(d.expires) + ')').join(', ') + (soon.length > 4 ? '…' : '') + '</div><button class="sbtn" data-kpi="soon">Show them</button></div>';
+    return '';
+  }
+  function guessNote() {
+    if (ui.guessHidden) return '';
+    const est = active().filter(d => d.estimated).length;
+    return '<div class="guess"><span style="font-size:20px">✍️</span><div><b>Please check the dates.</b> Dates tagged <span class="est">estimated</span> (' + est + ') are my best guess, and validity rules tagged <span class="gs">please confirm</span> come from general Philippine rules, not from your actual papers. Type the date printed on each permit and the tag goes away.</div><button class="sbtn" data-hideguess="1">Got it</button></div>';
+  }
+  function overview() {
+    const showPath = (today.getMonth() >= 9 || today.getMonth() === 0);
+    return alertBar() + guessNote() + kpis() + '<div class="two">' + spotlight() + (showPath ? janPath() : '<section class="card"><h2>💡 Tip</h2><p class="sub2">Your Mayor\'s permit, barangay clearance, sanitary permit and cedula all end on 31 December. The January renewal path shows up here from October.</p></section>') + '</div>' + chart();
+  }
+
+  // ---------- Documents ----------
+  const FILTERS = [['action', 'Needs action'], ['all', 'All'], ['over', 'Overdue'], ['soon', 'Due in 30 days'], ['come', 'Coming up'], ['prog', 'Being renewed'], ['none', 'Need a date'], ['ok', 'All good'], ['na', 'Not needed']];
+  function filtered() {
+    const q = ui.q.trim().toLowerCase();
+    return store.docs.filter(d => {
+      const s = statusOf(d);
+      if (ui.filter === 'action' && !ACTION.has(s)) return false;
+      if (ui.filter === 'all' && s === 'na') return false;
+      if (!['action', 'all'].includes(ui.filter) && s !== ui.filter) return false;
+      if (q && !(d.name + ' ' + (meta(d).agency || '') + ' ' + (d.note || '')).toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }
+  function docCard(d) {
+    const c = meta(d), s = statusOf(d), cd = countdownText(d), open = !!ui.open[d.id];
+    const reqs = c.reqs || [], done = reqs.filter((_, i) => d.checklist[i]).length;
+    let vb = '';
+    const n = daysTo(d.expires), iss = parse(d.issued);
+    if (d.expires && s !== 'na') {
+      const start = iss ? iss : parse(c.cycle ? addMonths(d.expires, -c.cycle) : null);
+      if (start) { const total = (parse(d.expires) - start) / 86400000; const used = Math.min(1, Math.max(0, (today - start) / 86400000 / (total || 1)));
+        vb = '<div class="vb" title="How much of the validity period has passed"><div style="width:' + (used * 100).toFixed(0) + '%;background:' + ST[s].color + '"></div></div>'; }
+    }
+    let h = '<div class="doc s-' + s + (open ? ' open' : '') + '" id="doc-' + esc(d.id) + '"><div class="doc-top" data-toggle="' + esc(d.id) + '">' + gIcon(d.group || c.group) +
+      '<div><div class="nm">' + esc(d.name) + (d.estimated && d.expires ? '<span class="est">estimated date</span>' : '') + '</div><div class="ag">' + esc(c.agency || '') + (reqs.length ? ' · checklist ' + done + '/' + reqs.length : '') + (d.note ? ' · 📝' : '') + '</div>' + vb + '</div>' +
+      '<div class="right"><span class="pill ' + ST[s].cls + '">' + ST[s].label + '</span>' +
+      (s === 'na' ? '' : '<div class="cnt">' + cd.big + ' <small>' + cd.small + '</small></div><div class="exp">' + (d.expires ? (n < 0 ? 'expired ' : 'expires ') + fmt(d.expires) : '') + ' <span class="chev">▼</span></div>') + '</div></div>';
+    if (!open) return h + '</div>';
+    const warn = +d.warnDays || c.warn || 60;
+    h += '<div class="doc-body">' +
+      '<div><h4>Dates ' + tip('Type the dates printed on your current copy. "Remind me" is how many days before expiry the app starts warning you.') + '</h4><div class="fields">' +
+        '<label>Issued on<input type="date" data-f="issued" data-id="' + esc(d.id) + '" value="' + esc(d.issued) + '"></label>' +
+        '<label>Expires on' + (d.estimated && d.expires ? ' <span class="est" style="margin:0">estimated</span>' : '') + '<input type="date" data-f="expires" data-id="' + esc(d.id) + '" value="' + esc(d.expires) + '"></label>' +
+        '<label>Remind me (days before)<input type="number" min="1" max="400" data-f="warnDays" data-id="' + esc(d.id) + '" value="' + warn + '"></label></div>' +
+        '<div class="facts" style="margin-top:14px">' +
+        (c.validity ? '<div><b>How long it lasts</b>' + esc(c.validity) + (c.guess ? ' <span class="gs">please confirm</span>' : '') + '</div>' : '') +
+        (c.window ? '<div><b>When to renew</b>' + esc(c.window) + '</div>' : '') +
+        (c.where ? '<div><b>Where to file</b>' + esc(c.where) + '</div>' : '') +
+        (c.tip ? '<div><b>Tip</b>' + esc(c.tip) + '</div>' : '') + '</div></div>' +
+      '<div>' + (reqs.length ? '<h4>What to bring ' + tip('Tick each item as you prepare it. The ticks reset when you mark the document as renewed.') + '</h4>' +
+        '<div class="cprog"><div class="b"><div style="width:' + (done / reqs.length * 100) + '%"></div></div>' + done + ' of ' + reqs.length + ' ready</div><ul class="checks">' +
+        reqs.map((r, i) => '<li class="' + (d.checklist[i] ? 'done' : '') + '"><label><input type="checkbox" data-chk="' + i + '" data-id="' + esc(d.id) + '"' + (d.checklist[i] ? ' checked' : '') + '><span>' + esc(r) + '</span></label></li>').join('') + '</ul>' : '') +
+        '<h4 style="margin-top:14px">Notes</h4><textarea data-f="note" data-id="' + esc(d.id) + '" placeholder="e.g. Paid ₱1,500 on 5 Jan, OR no. 12345. Contact: Fire Officer Cruz 0917...">' + esc(d.note) + '</textarea>' +
+        (d.history.length ? '<h4 style="margin-top:14px">Past renewals</h4><ul class="hist">' + d.history.slice().reverse().map(x => '<li>Renewed ' + fmt(x.renewedOn) + (x.newExpires ? ', valid until ' + fmt(x.newExpires) : '') + '</li>').join('') + '</ul>' : '') + '</div>';
+    if (ui.renewing === d.id) {
+      h += '<div class="renewbox"><div style="flex-basis:100%;font-weight:700;color:var(--ok)">🎉 Renewed! Type the dates on the new copy.</div>' +
+        '<label>Issued on<input type="date" id="rn-iss" value="' + iso(today) + '"></label><label>New expiry date<input type="date" id="rn-exp" value="' + esc(suggestNext(d)) + '"></label>' +
+        '<button class="sbtn primary" data-renewsave="' + esc(d.id) + '">Save renewal</button><button class="sbtn" data-renewcancel="1">Cancel</button></div>';
+    }
+    h += '<div class="acts">' +
+      (s !== 'na' ? '<button class="sbtn primary" data-renew="' + esc(d.id) + '">✓ I renewed it</button>' : '') +
+      (s !== 'na' ? '<button class="sbtn" data-prog="' + esc(d.id) + '">' + (d.status === 'inprogress' ? '↩ Not filed yet' : '⏳ I filed it, waiting') + '</button>' : '') +
+      '<button class="sbtn" data-na="' + esc(d.id) + '">' + (d.status === 'na' ? '↩ I need this after all' : '🚫 Not needed for my pharmacy') + '</button>' +
+      (d.custom ? '<button class="sbtn danger" data-del="' + esc(d.id) + '">Delete</button>' : '') + '</div></div></div>';
+    return h;
+  }
+  function suggestNext(d) {
+    const c = meta(d);
+    if (c.fixedEnd) { const base = parse(d.expires) && daysTo(d.expires) > -200 ? parse(d.expires) : today; let y = base.getFullYear() + (c.cycle >= 12 ? Math.round(c.cycle / 12) : 1); return y + '-' + c.fixedEnd; }
+    if (c.cycle) { let nx = addMonths(d.expires || iso(today), c.cycle); while (daysTo(nx) < 0) nx = addMonths(nx, c.cycle); return nx; }
+    return '';
+  }
+  function docsView() {
+    const counts = {}; store.docs.forEach(d => { const s = statusOf(d); counts[s] = (counts[s] || 0) + 1; });
+    counts.action = store.docs.filter(d => ACTION.has(statusOf(d))).length; counts.all = active().length;
+    const list = filtered();
+    let body = '';
+    if (!list.length) body = '<div class="empty">' + (ui.filter === 'action' ? '🎉 Nothing needs action right now.' : 'Nothing here.') + '</div>';
+    else {
+      const sorted = sortByDate(list);
+      if (['action', 'all'].includes(ui.filter) && !ui.q) {
+        // Group by urgency for readability
+        const order = ['over', 'soon', 'prog', 'come', 'none', 'ok'];
+        order.forEach(k => { const part = sorted.filter(d => statusOf(d) === k); if (!part.length) return;
+          body += '<div class="grp-h"><i style="background:' + ST[k].color + '"></i>' + ST[k].label + ' · ' + part.length + '</div>' + part.map(docCard).join(''); });
+      } else body = sorted.map(docCard).join('');
+    }
+    return '<section class="card"><h2>📄 My documents ' + tip('Click a document to see its dates, where to file, what to bring and your notes.') + '</h2>' +
+      '<p class="sub2">Click any row to open it. Type the real expiry dates from your papers.</p>' +
+      '<div class="filters">' + FILTERS.map(([k, l]) => '<button class="chip' + (ui.filter === k ? ' on' : '') + '" data-filter="' + k + '">' + l + ' <span class="c">' + (counts[k] || 0) + '</span></button>').join('') +
+      '<input class="search" id="q" type="search" placeholder="Search e.g. fire, FDA, BIR" value="' + esc(ui.q) + '"></div><div style="margin-top:14px" id="doclist">' + body + '</div></section>';
+  }
+
+  // ---------- Calendar ----------
+  function calView() {
+    const ev = [];
+    active().forEach(d => { if (!d.expires) return; ev.push({ d, date: d.expires, kind: 'exp' });
+      const w = +d.warnDays || meta(d).warn || 60; if (d.group !== 'employer') { const st = new Date(parse(d.expires) - w * 86400000); ev.push({ d, date: iso(st), kind: 'start' }); } });
+    const over = sortByDate(active().filter(d => statusOf(d) === 'over'));
+    let tiles = '';
+    if (over.length) tiles += '<div class="mon overdue"><h3>Already overdue <span class="c hot">' + over.length + '</span></h3>' + over.map(d => '<div class="ev" data-open="' + esc(d.id) + '" style="background:#fff;color:var(--over)"><span class="d">!</span><span>' + esc(d.name) + '<br><small>expired ' + fmt(d.expires) + '</small></span></div>').join('') + '</div>';
+    for (let i = 0; i < 12; i++) {
+      const y = today.getFullYear() + Math.floor((today.getMonth() + i) / 12), m = (today.getMonth() + i) % 12;
+      const inM = ev.filter(e => { const p = parse(e.date); return p.getFullYear() === y && p.getMonth() === m && (e.kind === 'start' ? p >= today : daysTo(e.date) >= 0); })
+                  .sort((a, b) => a.date.localeCompare(b.date) || (a.kind === 'exp' ? -1 : 1));
+      const exps = inM.filter(e => e.kind === 'exp').length;
+      tiles += '<div class="mon' + (i === 0 ? ' now' : '') + (exps ? ' busy' : '') + '"><h3>' + MONL[m] + ' ' + y + (exps ? ' <span class="c' + (i < 2 ? ' hot' : '') + '">' + exps + ' expir' + (exps > 1 ? 'e' : 'es') + '</span>' : '') + '</h3>' +
+        (inM.length ? inM.map(e => { const s = statusOf(e.d), g = (GROUPS[e.d.group] || GROUPS.other).color;
+          return e.kind === 'exp'
+            ? '<div class="ev" data-open="' + esc(e.d.id) + '" style="background:' + g + '1f"><span class="d" style="color:' + g + '">' + parse(e.date).getDate() + '</span><span><b>' + esc(e.d.name) + '</b> expires' + (e.d.estimated ? ' <span class="est">est.</span>' : '') + (s === 'prog' ? ' · being renewed' : '') + '</span></div>'
+            : '<div class="ev start" data-open="' + esc(e.d.id) + '"><span class="d">' + parse(e.date).getDate() + '</span><span>Start preparing: ' + esc(e.d.name) + '</span></div>'; }).join('')
+          : '<div class="muted">Nothing due.</div>') + '</div>';
+    }
+    return '<section class="card"><h2>🗓 Year calendar ' + tip('The next 12 months. Coloured rows are expiry dates. Dashed rows are when your reminder starts, so you have time to gather the requirements (orders and offices can be slow).') + '</h2>' +
+      '<p class="sub2">Coloured = expires that day. Dashed = start preparing. <button class="sbtn" id="btn-ics2" style="margin-left:8px">📅 Add these reminders to my phone</button></p>' +
+      '<div class="months">' + tiles + '</div>' +
+      '<div class="legend">' + Object.entries(GROUPS).map(([k, g]) => '<span><i style="background:' + g.color + '"></i>' + g.label + '</span>').join('') + '</div></section>';
+  }
+
+  // ---------- Add ----------
+  function addView() {
+    return '<section class="card"><h2>＋ Add a document ' + tip('For anything not in the built-in list, e.g. a vehicle registration, signage permit or insurance policy.') + '</h2><p class="sub2">The built-in list already has the usual pharmacy permits. Add anything else here.</p>' +
+      '<div class="addf"><label>Document name<input type="text" id="a-name" placeholder="e.g. Store insurance policy"></label>' +
+      '<label>Issued by<input type="text" id="a-agency" placeholder="e.g. Insurance company"></label>' +
+      '<label>Group<select id="a-group">' + Object.entries(GROUPS).map(([k, g]) => '<option value="' + k + '"' + (k === 'other' ? ' selected' : '') + '>' + esc(g.label) + '</option>').join('') + '</select></label>' +
+      '<label>Expires on<input type="date" id="a-exp"></label>' +
+      '<label>Renew every<select id="a-cycle"><option value="0">No fixed cycle</option><option value="1">Every month</option><option value="12" selected>Every year</option><option value="24">Every 2 years</option><option value="36">Every 3 years</option><option value="60">Every 5 years</option></select></label>' +
+      '<label>Remind me (days before)<input type="number" id="a-warn" value="60" min="1" max="400"></label>' +
+      '<label style="grid-column:1/-1">Where to file<input type="text" id="a-where" placeholder="Office or website"></label>' +
+      '<label style="grid-column:1/-1">What to bring (one per line)<textarea id="a-reqs" placeholder="Old policy&#10;Valid ID"></textarea></label>' +
+      '<label style="flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="a-bid" style="width:18px;height:18px"> Also needed for government bids</label>' +
+      '<div><button class="sbtn primary" id="a-save">Add document</button></div></div></section>';
+  }
+
+  // ---------- Backup & move (PC <-> phone) ----------
+  let pending = null;   // a backup file read in, waiting for "Replace"
+  const MVI = {
+    out: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#14866d"/><path d="M18 14h20l10 10v28H18z" fill="#fff"/><path d="M38 14v10h10z" fill="#cfe3da"/><path d="M33 46V28m-7 7l7-7 7 7" stroke="#14866d" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    inn: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#5b43c6"/><path d="M18 14h20l10 10v28H18z" fill="#fff"/><path d="M38 14v10h10z" fill="#ddd4ff"/><path d="M33 28v18m-7-7l7 7 7-7" stroke="#5b43c6" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    how: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#0b2a22"/><rect x="8" y="18" width="28" height="20" rx="3" fill="#fff"/><rect x="14" y="40" width="16" height="4" rx="2" fill="#b8f25a"/><rect x="40" y="16" width="16" height="30" rx="4" fill="#3ddc97"/><path d="M22 52h20m-5-4l5 4-5 4" stroke="#ffd23f" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+  };
+  function moveView() {
+    const here = mode === 'phone' ? 'this phone' : 'this PC';
+    const other = mode === 'phone' ? 'your PC' : 'your phone';
+    let undo = false; try { undo = !!localStorage.getItem(LSKEY + '-before-import'); } catch (e) {}
+    let imp = '';
+    if (pending) {
+      const n = pending.docs.length, dated = pending.docs.filter(d => d.expires).length;
+      imp = '<div class="imp"><div><b>Backup file ready:</b> ' + esc(pending.file) + '<br>' + n + ' documents (' + dated + ' with expiry dates)' +
+        (pending.updatedAt ? ', last changed ' + esc(new Date(pending.updatedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })) : '') + '.</div>' +
+        '<div>This will <b>replace the whole list on ' + here + '</b> with the one in the file. You can undo it right after.</div>' +
+        '<div class="row"><button class="sbtn primary" id="imp-go">Replace my list</button><button class="sbtn" id="imp-cancel">Cancel</button></div></div>';
+    }
+    return '<section class="card"><h2>⇄ Backup &amp; move ' + tip('Your phone and your PC each keep their own list. Use a backup file to copy the list from one to the other, or to keep a safe copy.') + '</h2>' +
+      '<p class="sub2">Your list is saved on ' + here + ' only. To copy it to ' + other + ', save a backup file here and load it there.</p>' + imp +
+      '<div class="mv">' +
+      '<div class="mvc"><h3>' + MVI.out + 'Save a backup file</h3><p>Makes one small file with all your dates, checklists and notes.' + (mode === 'phone' ? ' Your phone lets you send it by Messenger, Gmail or Drive, or keep it in Downloads.' : ' It goes to your Downloads folder.') + '</p><button class="sbtn primary" id="exp-go">Save backup file</button></div>' +
+      '<div class="mvc"><h3>' + MVI.inn + 'Load a backup file</h3><p>Pick a backup file made on ' + other + ' (or an older one from here). You will see what is in it before anything changes.</p><button class="sbtn" id="imp-pick">Choose backup file</button>' +
+      (undo ? '<button class="sbtn danger" id="imp-undo">Undo the last load</button>' : '') + '</div>' +
+      '<div class="mvc"><h3>' + MVI.how + 'PC to phone, step by step' + '</h3><ol class="mvsteps">' +
+      '<li>On the PC tracker, open <b>⇄ Backup &amp; move</b> and tap <b>Save backup file</b>.</li>' +
+      '<li>Send the file to your phone (Messenger to yourself, Gmail, Google Drive or a USB cable).</li>' +
+      '<li>On the phone app, open <b>⇄ Backup &amp; move</b>, tap <b>Choose backup file</b> and pick it.</li>' +
+      '<li>Check the summary, then tap <b>Replace my list</b>.</li></ol><p>Phone to PC works the same way, the other direction.</p></div>' +
+      '</div></section>';
+  }
+  async function exportBackup() {
+    const body = payload();
+    const name = 'TGP permits backup ' + iso(new Date()) + '.json';
+    const file = new File([body], name, { type: 'application/json' });
+    if (mode === 'phone' && navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name }); toast('Backup file sent.'); return; }
+      catch (e) { if (e && e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    toast('Saved "' + name + '" to your Downloads.');
+  }
+  function readBackup(f) {
+    if (!f) return;
+    if (f.size > 5 * 1024 * 1024) { toast('That file is too big to be a tracker backup.'); return; }
+    const r = new FileReader();
+    r.onload = () => {
+      let data = null; try { data = JSON.parse(r.result); } catch (e) {}
+      if (!data || !Array.isArray(data.docs) || !data.docs.every(d => d && typeof d.id === 'string')) { toast('That file is not a Permit Tracker backup.'); return; }
+      pending = { file: f.name, updatedAt: data.updatedAt || '', docs: data.docs, data };
+      ui.tab = 'move'; render();
+    };
+    r.onerror = () => toast('Could not read that file.');
+    r.readAsText(f);
+  }
+  function applyBackup() {
+    if (!pending) return;
+    try { localStorage.setItem(LSKEY + '-before-import', payload()); } catch (e) {}
+    store = merge(pending.data); pending = null; ui.open = {};
+    save(); render(); toast('Done. Your list now matches the backup file.');
+  }
+  function undoImport() {
+    let prev = null; try { prev = JSON.parse(localStorage.getItem(LSKEY + '-before-import') || 'null'); } catch (e) {}
+    if (!prev || !Array.isArray(prev.docs)) { toast('Nothing to undo.'); return; }
+    store = merge(prev); try { localStorage.removeItem(LSKEY + '-before-import'); } catch (e) {}
+    save(); render(); toast('Undone. Your list is back to how it was before the last load.');
+  }
+
+  // ---------- Printing and calendar file ----------
+  function printable() {
+    const rows = sortByDate(active()).map(d => { const c = meta(d), s = statusOf(d);
+      return '<tr><td><b>' + esc(d.name) + '</b><br>' + esc(c.agency || '') + '</td><td>' + ST[s].label + '</td><td>' + (d.expires ? fmt(d.expires) + (d.estimated ? ' (est.)' : '') : '—') + '</td><td>' + esc(c.where || '') + '</td><td>' + esc(d.note || '') + '</td></tr>'; }).join('');
+    $('#printable').innerHTML = '<h2>TGP Babatngon Permit Tracker · printed ' + fmt(iso(today)) + '</h2><table><tr><th>Document</th><th>Status</th><th>Expires</th><th>Where to file</th><th>Notes</th></tr>' + rows + '</table>';
+  }
+  function downloadIcs() {
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const icsEsc = s => String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//TGP Babatngon//Permit Tracker//EN', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:TGP permit renewals'];
+    let n = 0;
+    active().forEach(d => {
+      if (!d.expires || daysTo(d.expires) < -1 || d.group === 'employer') return;
+      const c = meta(d), day = d.expires.replace(/-/g, ''), nx = iso(new Date(parse(d.expires).getTime() + 86400000)).replace(/-/g, '');
+      const warn = +d.warnDays || c.warn || 60;
+      lines.push('BEGIN:VEVENT', 'UID:tgp-permit-' + d.id + '-' + day + '@tgp-babatngon', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + day, 'DTEND;VALUE=DATE:' + nx,
+        'SUMMARY:' + icsEsc('EXPIRES: ' + d.name), 'DESCRIPTION:' + icsEsc('Where to file: ' + (c.where || '') + '\nBring: ' + (c.reqs || []).join('; ') + (d.note ? '\nNotes: ' + d.note : '')),
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc('Start renewing ' + d.name), 'TRIGGER:-P' + warn + 'D', 'END:VALARM',
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(d.name + ' expires in 2 weeks'), 'TRIGGER:-P14D', 'END:VALARM', 'END:VEVENT');
+      n++;
+    });
+    lines.push('END:VCALENDAR');
+    if (!n) { toast('Add some expiry dates first.'); return; }
+    const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'TGP permit renewals.ics'; document.body.appendChild(a); a.click(); a.remove();
+    toast('Downloaded "TGP permit renewals.ics" with ' + n + ' dates. Open it, or email it to yourself and open it on your phone, to add the reminders.');
+  }
+  let toastT = null;
+  function toast(msg) { let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); } el.textContent = msg; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 5000); }
+
+  // ---------- Render ----------
+  function render() {
+    document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === ui.tab)));
+    const need = store.docs.filter(d => ['over', 'soon'].includes(statusOf(d))).length;
+    const nd = $('#n-docs'); nd.textContent = need || ''; nd.className = 'n' + (need ? ' red' : ''); nd.hidden = !need;
+    $('#hdr-meta').textContent = 'TGP Pharmacy, Brgy. District 4 Poblacion, Babatngon, Leyte · Today is ' + fmtLong(iso(today));
+    const m = $('#main');
+    m.innerHTML = ui.tab === 'overview' ? overview() : ui.tab === 'docs' ? docsView() : ui.tab === 'cal' ? calView() : ui.tab === 'move' ? moveView() : addView();
+    const vl = $('#verline'); if (vl) vl.textContent = (mode === 'phone' ? 'Phone app' : 'PC app') + ' · version ' + APP_VERSION;
+    setSaveStatus(); printable();
+  }
+  function rerenderKeepFocus() {
+    const a = document.activeElement, id = a && a.id, pos = a && a.selectionStart;
+    render();
+    if (id) { const el = document.getElementById(id); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch (e) {} } }
+  }
+  const find = id => store.docs.find(d => d.id === id);
+  function openDoc(id) { ui.tab = 'docs'; ui.open[id] = true; const d = find(id); if (d && !filtered().includes(d)) { ui.filter = d.status === 'na' ? 'na' : 'all'; ui.q = ''; } render();
+    const el = document.getElementById('doc-' + id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+
+  document.addEventListener('click', e => {
+    const t = e.target;
+    const tab = t.closest('.tabs button'); if (tab) { ui.tab = tab.dataset.tab; render(); return; }
+    if (t.closest('.tip')) return;
+    const k = t.closest('[data-kpi]'); if (k) { e.preventDefault(); ui.tab = 'docs'; ui.filter = k.dataset.kpi; ui.q = ''; render(); return; }
+    const g = t.closest('[data-goto]'); if (g) { e.preventDefault(); ui.tab = g.dataset.goto; render(); return; }
+    const pr = t.closest('[data-prog]'); if (pr) { const d = find(pr.dataset.prog); d.status = d.status === 'inprogress' ? 'active' : 'inprogress'; save(); render(); toast(d.status === 'inprogress' ? 'Marked as filed. Click "I renewed it" when you get the new copy.' : 'Back to waiting to be filed.'); return; }
+    const op = t.closest('[data-open]'); if (op) { openDoc(op.dataset.open); return; }
+    const tg = t.closest('[data-toggle]'); if (tg) { const id = tg.dataset.toggle; ui.open[id] = !ui.open[id]; if (ui.renewing === id) ui.renewing = null; render(); return; }
+    const f = t.closest('[data-filter]'); if (f) { ui.filter = f.dataset.filter; render(); return; }
+    const rn = t.closest('[data-renew]'); if (rn) { ui.renewing = rn.dataset.renew; render(); return; }
+    if (t.closest('[data-renewcancel]')) { ui.renewing = null; render(); return; }
+    const rs = t.closest('[data-renewsave]'); if (rs) {
+      const d = find(rs.dataset.renewsave), ne = $('#rn-exp').value, ni = $('#rn-iss').value;
+      if (!ne) { toast('Type the new expiry date first.'); return; }
+      d.history.push({ renewedOn: ni || iso(today), oldExpires: d.expires || '', newExpires: ne });
+      d.expires = ne; d.issued = ni; d.estimated = false; d.status = 'active'; d.checklist = {}; ui.renewing = null;
+      save(); render(); toast('Saved. ' + d.name + ' is now valid until ' + fmt(ne) + '.'); return;
+    }
+    const na = t.closest('[data-na]'); if (na) { const d = find(na.dataset.na); d.status = d.status === 'na' ? 'active' : 'na'; save(); render(); toast(d.status === 'na' ? d.name + ' hidden. Find it again under "Not needed".' : d.name + ' is back on your list.'); return; }
+    const del = t.closest('[data-del]'); if (del) {
+      if (del.dataset.confirm !== '1') { del.dataset.confirm = '1'; del.textContent = 'Click again to delete'; return; }
+      store.docs = store.docs.filter(d => d.id !== del.dataset.del); save(); render(); toast('Deleted.'); return;
+    }
+    if (t.closest('[data-hideguess]')) { ui.guessHidden = true; try { localStorage.setItem(LSKEY + '-guess', '1'); } catch (er) {} render(); return; }
+    if (t.id === 'btn-ics' || t.id === 'btn-ics2') { downloadIcs(); return; }
+    if (t.id === 'exp-go') { exportBackup(); return; }
+    if (t.id === 'imp-pick') { const fi = $('#imp-file'); fi.value = ''; fi.click(); return; }
+    if (t.id === 'imp-go') { applyBackup(); return; }
+    if (t.id === 'imp-cancel') { pending = null; render(); return; }
+    if (t.id === 'imp-undo') {
+      if (t.dataset.confirm !== '1') { t.dataset.confirm = '1'; t.textContent = 'Tap again to undo'; return; }
+      undoImport(); return;
+    }
+    if (t.id === 'btn-print') { printable(); window.print(); return; }
+    if (t.id === 'a-save') {
+      const name = $('#a-name').value.trim(); if (!name) { toast('Type the document name.'); return; }
+      const id = 'custom-' + Date.now().toString(36);
+      store.docs.push({ id, name, agency: $('#a-agency').value.trim(), group: $('#a-group').value, expires: $('#a-exp').value, estimated: false, issued: '', status: 'active',
+        forBidding: $('#a-bid').checked, warnDays: +$('#a-warn').value || 60, note: '', checklist: {}, history: [], custom: true, cycle: +$('#a-cycle').value,
+        where: $('#a-where').value.trim(), reqs: $('#a-reqs').value.split('\n').map(s => s.trim()).filter(Boolean) });
+      save(); toast(name + ' added.'); openDoc(id); return;
+    }
+  });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'imp-file') { readBackup(e.target.files && e.target.files[0]); return; }
+    const t = e.target, id = t.dataset && t.dataset.id; if (!id) return;
+    const d = find(id); if (!d) return;
+    if (t.dataset.chk != null) { if (t.checked) d.checklist[t.dataset.chk] = true; else delete d.checklist[t.dataset.chk]; save(); render(); return; }
+    const f = t.dataset.f;
+    if (f === 'expires') { d.expires = t.value; d.estimated = false; }
+    else if (f === 'issued') d.issued = t.value;
+    else if (f === 'warnDays') d.warnDays = Math.max(1, Math.min(400, +t.value || 60));
+    else if (f === 'note') { d.note = t.value; save(); return; }
+    save(); render();
+  });
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'q') { ui.q = t.value; rerenderKeepFocus(); return; }
+    if (t.dataset && t.dataset.f === 'note') { const d = find(t.dataset.id); if (d) { d.note = t.value; save(); } }
+  });
+
+  load().then(() => {
+    const h = location.hash.slice(1);
+    if (h === 'docs' || h === 'cal' || h === 'move') ui.tab = h;
+    render();
+    if (h.startsWith('doc=')) openDoc(decodeURIComponent(h.slice(4)));
+  });
+
+  // Phone app: work offline and pick up updates by itself (see sw.js), and ask Android to keep the saved list.
+  if (HOSTED && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
