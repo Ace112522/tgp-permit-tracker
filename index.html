@@ -199,6 +199,7 @@
   .mvsteps { margin:0; padding-left:20px; font-size:14px; display:grid; gap:4px; }
   .imp { margin-bottom:14px; border:2px solid var(--sun); background:#fffbea; border-radius:14px; padding:14px 16px; display:grid; gap:10px; font-size:14.5px; }
   .imp .row { display:flex; flex-wrap:wrap; gap:8px; }
+  .phurl { font-size:17px; word-break:break-all; background:#e5f6ee; border-radius:10px; padding:10px 12px; color:var(--ok) !important; }
   .verline { text-align:center; font-size:12px; color:var(--muted); padding:0 16px 24px; }
   /* Phone */
   @media (max-width:600px) {
@@ -286,9 +287,12 @@
   const CATBY = Object.fromEntries(CAT.map(c => [c.id, c]));
   const LSKEY = 'tgp-permit-tracker-v1';
   const API = '/api/docs';
-  const APP_VERSION = '2026-12-08';
-  // HOSTED = the installed phone app (opened from its https web address). Data then lives only on that phone.
+  const APP_VERSION = '2026-12-09';
+  // PHONE = opened from an https address (the installed phone app). LINKED = that address is the laptop itself
+  // (through Tailscale, *.ts.net), so the phone syncs with the laptop's data\documents.json. The old GitHub copy is not linked.
   const HOSTED = location.protocol === 'https:' && !/^(localhost|127\.)/.test(location.hostname);
+  const PHONE = HOSTED;
+  const LINKED = !HOSTED || /\.ts\.net$/i.test(location.hostname);
 
   // ---------- Dates ----------
   const pad = n => String(n).padStart(2, '0');
@@ -306,7 +310,7 @@
 
   // ---------- State ----------
   let store = { version: 1, app: 'TGP Babatngon Permit Tracker', updatedAt: null, docs: [] };
-  let mode = HOSTED ? 'phone' : 'server';   // 'server' = saved to data\documents.json, 'phone' = installed phone app, 'local' = this browser only
+  let mode = 'server';   // 'server' = can reach the laptop's data\documents.json, 'local' = saved in this browser/phone only for now
   let ui = { tab: 'overview', filter: 'action', q: '', open: {}, renewing: null, guessHidden: false };
   try { ui.guessHidden = localStorage.getItem(LSKEY + '-guess') === '1'; } catch (e) {}
 
@@ -381,47 +385,127 @@
   const kIcon = k => '<svg viewBox="0 0 64 64" aria-hidden="true">' + KT + KART[k] + '</svg>';
   const tip = t => '<i class="tip" tabindex="0" data-tip="' + esc(t) + '">i</i>';
 
-  // ---------- Save / load ----------
-  let saveTimer = null, lastSaved = null, saveErr = false;
+  // ---------- Save / load / sync ----------
+  // Every document carries "modified" (when it was last changed on any device) and the list carries "deleted"
+  // (custom documents removed, with the time). Sync = read the laptop's copy, keep the newest version of each
+  // document from both sides, write the result back. The laptop file stays the master copy (PhilGEPS reads it).
+  let saveTimer = null, lastSaved = null, lastSynced = null, saveErr = false, syncing = null, syncAgain = false;
+  let snap = {};   // id -> document as last saved/synced, to spot what the user changed
+  const hm = d => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   function setSaveStatus() {
     const el = $('#savest'); if (!el) return;
-    if (mode === 'phone') { el.className = 'savest'; el.textContent = lastSaved ? '✓ Saved on this phone ' + lastSaved.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '✓ Saved on this phone'; return; }
+    el.className = 'savest';
+    if (PHONE && !LINKED) { el.textContent = '✓ Saved on this phone'; return; }
+    if (PHONE && mode === 'server') { el.textContent = '✓ Synced with your laptop' + (lastSynced ? ' ' + hm(lastSynced) : ''); return; }
+    if (PHONE) { el.className = 'savest warn'; el.textContent = '✓ Saved on this phone. Will sync when it can reach your laptop.'; return; }
     if (mode === 'local') { el.className = 'savest warn'; el.textContent = '⚠ Saved in this browser only. Open with "Open Permit Tracker.bat" to save on your PC.'; return; }
     if (saveErr) { el.className = 'savest warn'; el.textContent = '⚠ Could not save. Is the helper window still open?'; return; }
-    el.className = 'savest'; el.textContent = lastSaved ? '✓ Saved on this PC ' + lastSaved.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '✓ Saved on this PC';
+    el.textContent = lastSaved ? '✓ Saved on this PC ' + hm(lastSaved) : '✓ Saved on this PC';
   }
-  function payload() {
-    return JSON.stringify(Object.assign({}, store, { version: 1, app: 'TGP Babatngon Permit Tracker', updatedAt: new Date().toISOString(),
-      docs: store.docs.map(d => ({ id: d.id, name: d.name, agency: d.agency || meta(d).agency || '', group: d.group || meta(d).group, expires: d.expires || '', estimated: !!d.estimated,
-        issued: d.issued || '', status: d.status || 'active', forBidding: !!d.forBidding, warnDays: +d.warnDays || meta(d).warn || 60, note: d.note || '',
-        checklist: d.checklist || {}, history: d.history || [], custom: !!d.custom || undefined, cycle: d.custom ? (+d.cycle || 0) : undefined,
-        where: d.custom ? (d.where || '') : undefined, reqs: d.custom ? (d.reqs || []) : undefined })) }), null, 1);
+  function docOut(d) {
+    return { id: d.id, name: d.name, agency: d.agency || meta(d).agency || '', group: d.group || meta(d).group, expires: d.expires || '', estimated: !!d.estimated,
+      issued: d.issued || '', status: d.status || 'active', forBidding: !!d.forBidding, warnDays: +d.warnDays || meta(d).warn || 60, note: d.note || '',
+      checklist: d.checklist || {}, history: d.history || [], custom: !!d.custom || undefined, cycle: d.custom ? (+d.cycle || 0) : undefined,
+      where: d.custom ? (d.where || '') : undefined, reqs: d.custom ? (d.reqs || []) : undefined, modified: d.modified || undefined };
+  }
+  const sig = d => { const o = docOut(d); delete o.modified; return JSON.stringify(o); };
+  function payloadObj() {
+    return Object.assign({}, store, { version: 1, app: 'TGP Babatngon Permit Tracker', updatedAt: new Date().toISOString(),
+      deleted: store.deleted || {}, docs: store.docs.map(docOut) });
+  }
+  function payload() { return JSON.stringify(payloadObj(), null, 1); }
+  function takeSnap() { snap = {}; store.docs.forEach(d => { snap[d.id] = sig(d); }); }
+  function stampChanges() {
+    const now = new Date().toISOString();
+    store.docs.forEach(d => { if (snap[d.id] !== sig(d)) d.modified = now; });
+    takeSnap();
+  }
+  function mergeLists(local, remote) {
+    // Newest version of each document wins. A tie keeps the laptop's copy.
+    const del = Object.assign({}, remote.deleted || {});
+    Object.entries(local.deleted || {}).forEach(([id, t]) => { if (!del[id] || t > del[id]) del[id] = t; });
+    const L = {}, R = {}, order = [];
+    (remote.docs || []).forEach(d => { if (d && d.id) { R[d.id] = d; order.push(d.id); } });
+    (local.docs || []).forEach(d => { if (d && d.id) { L[d.id] = d; if (!R[d.id]) order.push(d.id); } });
+    const docs = [];
+    order.forEach(id => {
+      const l = L[id], r = R[id];
+      const pick = !r ? l : !l ? r : ((l.modified || '') > (r.modified || '') ? l : r);
+      if (del[id] && del[id] >= (pick.modified || '')) return;
+      docs.push(pick);
+    });
+    return Object.assign({}, remote, { docs, deleted: del });
+  }
+  const sameDocs = (a, b) => JSON.stringify((a.docs || []).map(d => [d.id, d.modified || '', sig(d)])) === JSON.stringify((b.docs || []).map(d => [d.id, d.modified || '', sig(d)]));
+  async function fetchT(url, opt, ms) {
+    const c = new AbortController(); const t = setTimeout(() => c.abort(), ms || 6000);
+    try { return await fetch(url, Object.assign({ signal: c.signal, cache: 'no-store' }, opt || {})); } finally { clearTimeout(t); }
+  }
+  async function syncNow() {
+    if (!LINKED || !location.protocol.startsWith('http')) return false;
+    if (syncing) { syncAgain = true; return syncing; }
+    syncing = (async () => {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        let r;
+        try { r = await fetchT(API); } catch (e) { mode = 'local'; return false; }
+        if (!r.ok) { mode = 'local'; return false; }
+        const rev = r.headers.get('X-Rev') || '';
+        let remote = {}; try { remote = await r.json(); } catch (e) {}
+        if (!remote || !Array.isArray(remote.docs)) remote = { docs: [] };
+        const local = payloadObj();
+        const merged = mergeLists(local, remote);
+        if (!sameDocs(merged, remote) || JSON.stringify(merged.deleted) !== JSON.stringify(remote.deleted || {}) || !remote.updatedAt) {
+          merged.updatedAt = new Date().toISOString(); merged.version = 1; merged.app = 'TGP Babatngon Permit Tracker';
+          let w;
+          try { w = await fetchT(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Permit-Save': '1', 'X-If-Rev': rev }, body: JSON.stringify(merged, null, 1) }); }
+          catch (e) { mode = 'local'; return false; }
+          if (w.status === 409) continue;          // someone else saved in between: read again and merge again
+          if (!w.ok) { mode = PHONE ? 'local' : 'server'; saveErr = !PHONE; return false; }
+          lastSaved = new Date();
+        }
+        mode = 'server'; saveErr = false; lastSynced = new Date();
+        if (!sameDocs(merged, local) || JSON.stringify(merged.deleted || {}) !== JSON.stringify(local.deleted || {})) {
+          const keepFocus = document.activeElement && document.activeElement.matches && document.activeElement.matches('textarea, input[type=text], input[type=search]');
+          store = merge(merged); takeSnap();
+          try { localStorage.setItem(LSKEY, payload()); } catch (e) {}
+          if (!keepFocus) render();
+        } else { try { if (!localStorage.getItem(LSKEY)) localStorage.setItem(LSKEY, payload()); } catch (e) {} }
+        return true;
+      }
+      return false;
+    })();
+    try { return await syncing; }
+    finally { syncing = null; setSaveStatus(); if (syncAgain) { syncAgain = false; syncNow(); } }
   }
   function save() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
-      const body = payload();
-      try { localStorage.setItem(LSKEY, body); if (mode === 'phone') { lastSaved = new Date(); saveErr = false; } } catch (e) { saveErr = true; }
-      if (mode !== 'server') { setSaveStatus(); return; }
-      try {
-        const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Permit-Save': '1' }, body });
-        if (!r.ok) throw new Error(r.status);
-        saveErr = false; lastSaved = new Date();
-      } catch (e) { saveErr = true; }
+      stampChanges();
+      try { localStorage.setItem(LSKEY, payload()); if (PHONE) { lastSaved = new Date(); saveErr = false; } } catch (e) { if (PHONE) saveErr = true; }
+      if (LINKED && location.protocol.startsWith('http')) await syncNow();
       setSaveStatus();
     }, 350);
   }
   async function load() {
     let saved = null;
-    if (mode === 'phone') { /* phone app: this phone's storage only */ }
-    else if (location.protocol.startsWith('http')) {
-      try { const r = await fetch(API, { cache: 'no-store' }); if (r.ok) saved = await r.json(); else mode = 'local'; } catch (e) { mode = 'local'; }
-    } else mode = 'local';
-    if (mode !== 'server' || !saved || !saved.docs) {
-      try { const ls = JSON.parse(localStorage.getItem(LSKEY) || 'null'); if (ls && ls.docs && (!saved || !saved.docs)) saved = ls; } catch (e) {}
+    try { const ls = JSON.parse(localStorage.getItem(LSKEY) || 'null'); if (ls && ls.docs) saved = ls; } catch (e) {}
+    if (!location.protocol.startsWith('http')) mode = 'local';
+    store = merge(saved || {}); takeSnap();
+    if (!LINKED) { mode = 'local'; return; }
+    if (mode === 'server') {
+      // PC: the laptop file is the truth. Start from it, then fold in anything only this browser has.
+      if (!PHONE) {
+        try { const r = await fetchT(API); if (r.ok) { const f = await r.json(); if (f && Array.isArray(f.docs) && f.docs.length) { store = merge(mergeLists(payloadObj(), f)); takeSnap(); } } else mode = 'local'; }
+        catch (e) { mode = 'local'; }
+      }
+      if (mode === 'server' || PHONE) await syncNow();
     }
-    store = merge(saved || {});
-    if (mode === 'server' && !(saved && saved.updatedAt)) save();   // create data\documents.json on first run
+  }
+  // Keep both sides fresh: when the app comes back to the screen, when the network returns, and every 30 s while open.
+  if (LINKED) {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
+    window.addEventListener('online', () => syncNow());
+    setInterval(() => { if (!document.hidden) syncNow(); }, 30000);
   }
 
   // ---------- Overview ----------
@@ -638,8 +722,8 @@
     how: '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#0b2a22"/><rect x="8" y="18" width="28" height="20" rx="3" fill="#fff"/><rect x="14" y="40" width="16" height="4" rx="2" fill="#b8f25a"/><rect x="40" y="16" width="16" height="30" rx="4" fill="#3ddc97"/><path d="M22 52h20m-5-4l5 4-5 4" stroke="#ffd23f" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>'
   };
   function moveView() {
-    const here = mode === 'phone' ? 'this phone' : 'this PC';
-    const other = mode === 'phone' ? 'your PC' : 'your phone';
+    const here = PHONE ? 'this phone' : 'this PC';
+    const other = PHONE ? 'your PC' : 'your phone';
     let undo = false; try { undo = !!localStorage.getItem(LSKEY + '-before-import'); } catch (e) {}
     let imp = '';
     if (pending) {
@@ -649,10 +733,10 @@
         '<div>This will <b>replace the whole list on ' + here + '</b> with the one in the file. You can undo it right after.</div>' +
         '<div class="row"><button class="sbtn primary" id="imp-go">Replace my list</button><button class="sbtn" id="imp-cancel">Cancel</button></div></div>';
     }
-    return '<section class="card"><h2>⇄ Backup &amp; move ' + tip('Your phone and your PC each keep their own list. Use a backup file to copy the list from one to the other, or to keep a safe copy.') + '</h2>' +
-      '<p class="sub2">Your list is saved on ' + here + ' only. To copy it to ' + other + ', save a backup file here and load it there.</p>' + imp +
+    return syncCard() + '<section class="card"><h2>⇄ Backup &amp; move ' + tip('A backup file is a safe copy of your whole list. You can also use it to copy the list between devices by hand.') + '</h2>' +
+      '<p class="sub2">' + (PHONE && LINKED ? 'This phone syncs with your laptop by itself. Backup files are just for safe keeping.' : !PHONE ? 'Keep a safe copy of your list, or copy it by hand.' : 'This phone app is not linked to your laptop. To copy the list, save a backup file on one device and load it on the other.') + '</p>' + imp +
       '<div class="mv">' +
-      '<div class="mvc"><h3>' + MVI.out + 'Save a backup file</h3><p>Makes one small file with all your dates, checklists and notes.' + (mode === 'phone' ? ' Your phone lets you send it by Messenger, Gmail or Drive, or keep it in Downloads.' : ' It goes to your Downloads folder.') + '</p><button class="sbtn primary" id="exp-go">Save backup file</button></div>' +
+      '<div class="mvc"><h3>' + MVI.out + 'Save a backup file</h3><p>Makes one small file with all your dates, checklists and notes.' + (PHONE ? ' Your phone lets you send it by Messenger, Gmail or Drive, or keep it in Downloads.' : ' It goes to your Downloads folder.') + '</p><button class="sbtn primary" id="exp-go">Save backup file</button></div>' +
       '<div class="mvc"><h3>' + MVI.inn + 'Load a backup file</h3><p>Pick a backup file made on ' + other + ' (or an older one from here). You will see what is in it before anything changes.</p><button class="sbtn" id="imp-pick">Choose backup file</button>' +
       (undo ? '<button class="sbtn danger" id="imp-undo">Undo the last load</button>' : '') + '</div>' +
       '<div class="mvc"><h3>' + MVI.how + 'PC to phone, step by step' + '</h3><ol class="mvsteps">' +
@@ -662,11 +746,40 @@
       '<li>Check the summary, then tap <b>Replace my list</b>.</li></ol><p>Phone to PC works the same way, the other direction.</p></div>' +
       '</div></section>';
   }
+  // Phone sync card. On the PC it shows the phone address that the laptop helper reads from Tailscale.
+  let phoneInfo = null, phoneInfoAsked = false;
+  async function askPhoneInfo() {
+    phoneInfoAsked = true;
+    try { const r = await fetchT('/api/phone-info', {}, 8000); phoneInfo = r.ok ? await r.json() : { ok: false }; } catch (e) { phoneInfo = { ok: false }; }
+    if (ui.tab === 'move') render();
+  }
+  function syncCard() {
+    const SY = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#14866d"/><path d="M18 30a14 14 0 0 1 25-8" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M46 14v10H36" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M46 34a14 14 0 0 1-25 8" stroke="#b8f25a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M18 50V40h10" stroke="#b8f25a" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    let body;
+    if (PHONE && LINKED) {
+      body = mode === 'server'
+        ? '<p><b>Linked to your laptop.</b> Changes here go to the laptop, and changes on the laptop show here, within about 30 seconds.' + (lastSynced ? ' Last synced ' + hm(lastSynced) + '.' : '') + '</p>'
+        : '<p><b>Can’t reach your laptop right now.</b> Your changes are saved on this phone and will sync by themselves once the laptop is on and Tailscale is connected on both.</p>';
+      body += '<button class="sbtn primary" id="sync-go">Sync now</button>';
+    } else if (PHONE) {
+      body = '<p>This copy of the app is not linked to your laptop. To sync, install the app again from your laptop’s phone address (shown in the PC app under ⇄ Backup &amp; move).</p>';
+    } else if (mode !== 'server') {
+      body = '<p>Open the tracker with <b>Open Permit Tracker.bat</b> to see your phone address.</p>';
+    } else {
+      if (!phoneInfoAsked) askPhoneInfo();
+      const pi = phoneInfo;
+      if (!pi) body = '<p>Checking Tailscale…</p>';
+      else if (pi.ok && pi.url && pi.serving) body = '<p><b>Phone sync is on.</b> On your phone, open this address in Chrome (with the Tailscale app connected) and install it:</p><p class="phurl"><b>' + esc(pi.url) + '</b></p><button class="sbtn" id="sync-copy">Copy address</button>';
+      else if (pi.ok && pi.url) body = '<p>Tailscale is installed, but phone sync is not switched on yet. Double-click <b>Set up phone sync.bat</b> in this folder.</p>';
+      else body = '<p>Phone sync is not set up yet. Install the free Tailscale app on this laptop and your phone (same account), then double-click <b>Set up phone sync.bat</b> in this folder.</p>';
+    }
+    return '<section class="card"><div class="mvc" style="border:0;padding:0"><h3>' + SY + 'Phone sync</h3>' + body + '</div></section>';
+  }
   async function exportBackup() {
     const body = payload();
     const name = 'TGP permits backup ' + iso(new Date()) + '.json';
     const file = new File([body], name, { type: 'application/json' });
-    if (mode === 'phone' && navigator.canShare && navigator.canShare({ files: [file] })) {
+    if (PHONE && navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: name }); toast('Backup file sent.'); return; }
       catch (e) { if (e && e.name === 'AbortError') return; }
     }
@@ -690,13 +803,19 @@
   function applyBackup() {
     if (!pending) return;
     try { localStorage.setItem(LSKEY + '-before-import', payload()); } catch (e) {}
-    store = merge(pending.data); pending = null; ui.open = {};
+    const now = new Date().toISOString(), keep = new Set(pending.data.docs.map(d => d.id));
+    const gone = Object.assign({}, store.deleted || {}); store.docs.forEach(d => { if (!keep.has(d.id)) gone[d.id] = now; });
+    store = merge(Object.assign({}, pending.data, { deleted: gone })); store.docs.forEach(d => { d.modified = now; });
+    takeSnap(); pending = null; ui.open = {};
     save(); render(); toast('Done. Your list now matches the backup file.');
   }
   function undoImport() {
     let prev = null; try { prev = JSON.parse(localStorage.getItem(LSKEY + '-before-import') || 'null'); } catch (e) {}
     if (!prev || !Array.isArray(prev.docs)) { toast('Nothing to undo.'); return; }
-    store = merge(prev); try { localStorage.removeItem(LSKEY + '-before-import'); } catch (e) {}
+    const now = new Date().toISOString(), keep = new Set(prev.docs.map(d => d.id));
+    const gone = Object.assign({}, store.deleted || {}); store.docs.forEach(d => { if (!keep.has(d.id)) gone[d.id] = now; });
+    store = merge(Object.assign({}, prev, { deleted: gone })); store.docs.forEach(d => { d.modified = now; }); takeSnap();
+    try { localStorage.removeItem(LSKEY + '-before-import'); } catch (e) {}
     save(); render(); toast('Undone. Your list is back to how it was before the last load.');
   }
 
@@ -738,7 +857,7 @@
     $('#hdr-meta').textContent = 'TGP Pharmacy, Brgy. District 4 Poblacion, Babatngon, Leyte · Today is ' + fmtLong(iso(today));
     const m = $('#main');
     m.innerHTML = ui.tab === 'overview' ? overview() : ui.tab === 'docs' ? docsView() : ui.tab === 'cal' ? calView() : ui.tab === 'move' ? moveView() : addView();
-    const vl = $('#verline'); if (vl) vl.textContent = (mode === 'phone' ? 'Phone app' : 'PC app') + ' · version ' + APP_VERSION;
+    const vl = $('#verline'); if (vl) vl.textContent = (PHONE ? 'Phone app' : 'PC app') + ' · version ' + APP_VERSION;
     setSaveStatus(); printable();
   }
   function rerenderKeepFocus() {
@@ -772,11 +891,14 @@
     const na = t.closest('[data-na]'); if (na) { const d = find(na.dataset.na); d.status = d.status === 'na' ? 'active' : 'na'; save(); render(); toast(d.status === 'na' ? d.name + ' hidden. Find it again under "Not needed".' : d.name + ' is back on your list.'); return; }
     const del = t.closest('[data-del]'); if (del) {
       if (del.dataset.confirm !== '1') { del.dataset.confirm = '1'; del.textContent = 'Click again to delete'; return; }
+      store.deleted = Object.assign({}, store.deleted || {}, { [del.dataset.del]: new Date().toISOString() });
       store.docs = store.docs.filter(d => d.id !== del.dataset.del); save(); render(); toast('Deleted.'); return;
     }
     if (t.closest('[data-hideguess]')) { ui.guessHidden = true; try { localStorage.setItem(LSKEY + '-guess', '1'); } catch (er) {} render(); return; }
     if (t.id === 'btn-ics' || t.id === 'btn-ics2') { downloadIcs(); return; }
     if (t.id === 'exp-go') { exportBackup(); return; }
+    if (t.id === 'sync-go') { t.textContent = 'Syncing…'; syncNow().then(ok => { render(); toast(ok ? 'Synced with your laptop.' : 'Could not reach your laptop. Is it on, with Tailscale connected?'); }); return; }
+    if (t.id === 'sync-copy') { try { navigator.clipboard.writeText(phoneInfo.url).then(() => toast('Address copied. Send it to your phone, e.g. by Messenger.')); } catch (er) {} return; }
     if (t.id === 'imp-pick') { const fi = $('#imp-file'); fi.value = ''; fi.click(); return; }
     if (t.id === 'imp-go') { applyBackup(); return; }
     if (t.id === 'imp-cancel') { pending = null; render(); return; }

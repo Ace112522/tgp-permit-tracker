@@ -2,9 +2,9 @@
 // Keeps a copy of the app on the phone so it opens with no internet.
 // When there IS internet, it fetches the newest version first (so updates arrive by themselves),
 // and falls back to the saved copy if the network is slow (3 s) or missing.
-// Your permit list is NOT here: it is in the phone's own storage and is never touched by updates.
+// Your permit list is NOT here: it is in the phone's own storage (and the laptop's data folder) and is never touched by updates.
 const CACHE = 'tgp-permits-app';
-const CORE = ['./', 'index.html', 'modules/catalog.js', 'manifest.webmanifest',
+const CORE = ['./', 'modules/catalog.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-192.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -14,7 +14,8 @@ self.addEventListener('activate', e => { e.waitUntil(self.clients.claim()); });
 
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.startsWith('/api/')) return;   // the list itself always goes to the laptop, never the cache
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const key = req.mode === 'navigate' ? './' : req;
