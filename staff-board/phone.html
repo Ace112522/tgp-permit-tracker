@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0C1230">
+<title>Staff Board</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--base:#0C1230;--card:#17204A;--line:#22306A;--muted:#8C97C9;--soft:#A9B6EA;--blue:#3D7BFF;--lime:#C4F135;--pink:#FF5C8A;--violet:#B48CFF;--text:#F2F5FF}
+body{font-family:Roboto,"Segoe UI",Arial,sans-serif;background:var(--base);color:var(--text);font-size:15px;padding-bottom:84px;min-height:100vh}
+button{font:inherit;border:0;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--text);background:var(--card);border:2px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
+.wrap{padding:14px 18px;max-width:520px;margin:0 auto}
+.av{border-radius:50%;display:inline-grid;place-items:center;font-weight:800;flex:none}
+.row{display:flex;align-items:center;gap:10px}
+.muted{color:var(--muted)}
+.h{font-size:14px;font-weight:800;letter-spacing:.03em;margin:18px 0 10px;display:flex;align-items:center;text-transform:uppercase}
+.card{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px}
+.shift{background:var(--blue);border-radius:20px;padding:18px;position:relative;overflow:hidden}
+.shift .b1{position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.16)}
+.shift .b2{position:absolute;right:28px;top:24px;width:42px;height:42px;border-radius:50%;background:var(--lime)}
+.big{font-size:30px;font-weight:900;line-height:1.1}
+.tag{font-size:11px;font-weight:800;padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:.04em;display:inline-block}
+.task{border-left:8px solid var(--blue)}
+.task.doing{border-color:var(--violet)}
+.task.late{box-shadow:inset 0 0 0 3px var(--pink)}
+.tt{font-size:17px;font-weight:800;margin:6px 0 3px}
+.btn{background:var(--lime);color:#0C1230;font-weight:900;border-radius:13px;padding:14px;font-size:16px}
+.btn2{background:var(--blue);color:#fff;font-weight:800;border-radius:13px;padding:12px 16px;font-size:15px}
+.btn3{background:#22306A;color:var(--text);font-weight:700;border-radius:13px;padding:12px 14px}
+.seg{display:flex;background:var(--card);border-radius:14px;padding:4px;margin:14px 0 4px}
+.seg button{flex:1;background:none;color:var(--soft);font-weight:700;padding:10px;border-radius:11px}
+.seg button.on{background:var(--lime);color:#0C1230;font-weight:800}
+.prog{height:10px;border-radius:9px;background:#1F2A5C;margin-bottom:12px;overflow:hidden}.prog i{display:block;height:100%;background:var(--lime);border-radius:9px}
+.tick{width:26px;height:26px;border-radius:8px;background:var(--lime);display:grid;place-items:center;color:#0C1230;font-weight:900;flex:none}
+.nav{position:fixed;bottom:0;left:0;right:0;height:70px;background:var(--card);display:flex;justify-content:space-around;align-items:center;padding-bottom:env(safe-area-inset-bottom)}
+.nav button{background:none;color:var(--muted);font-weight:700;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 14px}
+.nav button.on{color:var(--lime)}
+.nav svg{width:24px;height:24px}
+.wk{display:flex;gap:5px}
+.wk div{flex:1;text-align:center;border-radius:10px;padding:8px 0;font-size:11px;font-weight:800}
+.day{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;margin-bottom:8px}
+.sheet{position:fixed;inset:0;background:rgba(4,7,20,.7);display:none;align-items:flex-end;z-index:30}
+.sheet.on{display:flex}
+.sheet>div{background:var(--card);border-radius:22px 22px 0 0;padding:20px 18px 28px;width:100%;max-width:520px;margin:0 auto}
+.f{margin-bottom:12px}.f label{display:block;font-size:12px;font-weight:800;color:var(--soft);text-transform:uppercase;margin-bottom:5px}
+.toast{position:fixed;left:16px;right:16px;bottom:86px;background:var(--lime);color:#0C1230;font-weight:800;padding:13px 16px;border-radius:14px;display:none;z-index:40;text-align:center}
+.toast.err{background:var(--pink);color:#fff}
+.off{background:#3a1430;color:#FFC2D4;border-radius:12px;padding:9px 12px;font-weight:700;margin-bottom:10px;display:none}
+.req{display:flex;align-items:center;gap:10px}
+.st{font-size:12px;font-weight:800;padding:4px 9px;border-radius:99px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div style="padding:60px 0;text-align:center" class="muted">Loading…</div></div>
+<nav class="nav" id="nav" style="display:none">
+  <button data-v="today" onclick="go('today')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M8 13l3 3 5-5"/></svg>Today</button>
+  <button data-v="week" onclick="go('week')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>My shifts</button>
+  <button data-v="ask" onclick="go('ask')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7h12l-3-3M17 17H5l3 3"/></svg>Swap / day off<span id="askB"></span></button>
+</nav>
+<div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()"><div id="sheetIn"></div></div>
+<div class="toast" id="toast"></div>
+<script src="core.js"></script>
+<script>
+'use strict';
+const S = SB, esc = S.esc, $ = id => document.getElementById(id);
+// The personal key comes in the QR link (#k=...) and is kept on this phone.
+(function () { const m = location.hash.match(/k=([A-Za-z0-9]+)/); if (m) { localStorage.setItem('sbKey', m[1]); history.replaceState(null, '', location.pathname); } })();
+const KEY = localStorage.getItem('sbKey') || '';
+let B = null, ME = '', VIEW = 'today', MINE = true, WEEKOFF = 0;
+
+function toast(t, err, ms) { const e = $('toast'); e.textContent = t; e.className = 'toast' + (err ? ' err' : ''); e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms || 2500); }
+async function api(p, o) { o = o || {}; o.headers = Object.assign({ 'X-Key': KEY }, o.headers || {}); const r = await fetch(p, o); if (r.headers.get('X-Need-Key')) throw new Error('needKey'); return r; }
+
+async function load() {
+  if (!KEY) { needKey(); return; }
+  try {
+    const j = await (await api('/api/state')).json();
+    if (!j.board) { $('app').innerHTML = '<div class="card" style="margin-top:40px">The Staff Board is not set up yet on the PC.</div>'; return; }
+    B = j.board; ME = j.me; S.applyOps(B, j.ops);
+    online(true); render();
+  } catch (e) { if (e.message === 'needKey') needKey(); else { online(false); if (B) render(); else $('app').innerHTML = `<div class="card" style="margin-top:40px"><b>Can't reach the shop PC.</b><p class="muted" style="margin-top:6px">Connect to the shop Wi-Fi, and make sure the PC is on.</p><button class="btn2" style="margin-top:12px" onclick="load()">Try again</button></div>`; } }
+}
+function online(ok) { load.ok = ok; }
+function needKey() { $('nav').style.display = 'none'; $('app').innerHTML = `<div style="text-align:center;padding:50px 10px"><div style="font-size:56px">📱</div><h2 style="margin:10px 0">Scan your QR code</h2><p class="muted">Ask the owner for your Staff Board QR code (on the PC: Staff &amp; settings → Show QR), then scan it while on the shop Wi-Fi.</p></div>`; }
+function go(v) { VIEW = v; window.scrollTo(0, 0); render(); }
+
+async function sendOp(op) {
+  // show it right away, then send it to the PC
+  const fake = { seq: (B.opsUpto || 0) + 1, op, at: new Date().toISOString().slice(0, 19) + 'Z', by: ME };
+  S.applyOps(B, [fake]); render();
+  try {
+    const r = await api('/api/op', { method: 'POST', headers: { 'X-SB-Save': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(op) });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    load();
+    return true;
+  } catch (e) { toast(e.message === 'needKey' ? 'Your link stopped working. Scan the new QR code.' : "Not sent: can't reach the PC. Check the shop Wi-Fi and try again.", true, 4500); load(); return false; }
+}
+
+function myCell(date) { const day = S.schedDay(B, date, true); if (!day) return undefined; return S.cell(B, day[ME]); }
+function render() {
+  if (!B) return;
+  const me = S.staffById(B, ME);
+  if (!me || me.on === false) { needKey(); return; }
+  $('nav').style.display = 'flex';
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.v === VIEW));
+  const pendN = (B.reqs || []).filter(r => r.with === ME && r.status === 'pending').length;
+  const warn = load.ok === false ? `<div class="off" style="display:block">Offline: showing the last saved board.</div>` : '';
+  const hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
+  const head = `<div class="row" style="margin:6px 0 14px">${S.avatar(me, 46)}<div><div class="muted" style="font-size:13px">${hi}</div><div style="font-size:22px;font-weight:900">${esc(me.name)}</div></div><button class="btn3" style="margin-left:auto;padding:9px 12px" onclick="load();toast('Updated',false,900)">⟳</button></div>`;
+  $('app').innerHTML = warn + head + (VIEW === 'today' ? today() : VIEW === 'week' ? week() : ask());
+}
+
+function today() {
+  const d = S.today(), c = myCell(d), duty = S.onDuty(B, d, true);
+  const others = duty.filter(x => x.staff.id !== ME).map(x => esc(x.staff.name) + ' (' + esc(S.t12s(x.cell.s)) + '–' + esc(S.t12s(x.cell.e)) + ')').join(' · ');
+  let card;
+  if (c === undefined) card = `<div class="shift" style="background:#22306A"><div style="font-size:13px;font-weight:700">TODAY</div><div class="big" style="font-size:22px">Schedule not posted yet</div></div>`;
+  else if (!c || c.kind === 'off') card = `<div class="shift" style="background:#22306A"><div class="b1"></div><div style="font-size:13px;font-weight:700;opacity:.85">TODAY · ${esc(S.nice(d).toUpperCase())}</div><div class="big">${c ? 'Day off 🌴' : 'No shift'}</div>${others ? `<div style="font-size:13px;margin-top:4px">On duty: ${others}</div>` : ''}</div>`;
+  else card = `<div class="shift" style="background:${c.color};color:${S.textOn(c.color)}"><div class="b1"></div><div class="b2"></div><div style="font-size:13px;font-weight:700;opacity:.85">TODAY · ${esc(c.name.toUpperCase())} SHIFT</div><div class="big">${esc(S.range(c.s, c.e))}</div>${others ? `<div style="font-size:13px;margin-top:4px">With ${others}</div>` : ''}</div>`;
+  const all = S.tasksFor(B, d, true);
+  const mine = all.filter(t => t.staff.some(s => s.id === ME) || (t.who === 'any' && c && c.kind !== 'off') || (t.s !== 'todo' && t.by === ME));
+  const list = MINE ? mine : all;
+  const open = list.filter(t => t.s !== 'done'), done = list.filter(t => t.s === 'done');
+  const pct = list.length ? Math.round(done.length / list.length * 100) : 0;
+  return card + `
+  <div class="seg"><button class="${MINE ? 'on' : ''}" onclick="MINE=true;render()">Mine (${mine.filter(t => t.s !== 'done').length})</button><button class="${MINE ? '' : 'on'}" onclick="MINE=false;render()">Everyone (${all.filter(t => t.s !== 'done').length})</button></div>
+  <div class="h">${MINE ? 'My tasks' : 'All tasks today'} <span class="muted" style="margin-left:auto;font-size:13px;text-transform:none">${done.length} of ${list.length} done</span></div>
+  <div class="prog"><i style="width:${pct}%"></i></div>
+  ${open.map(taskCard).join('') || `<div class="card muted">${list.length ? 'All done. Great work! 🎉' : 'No tasks.'}</div>`}
+  ${done.length ? `<div class="h" style="color:var(--muted)">Done</div>` + done.map(t => `<div class="row" style="margin-bottom:10px;opacity:.75" onclick="taskSheet('${esc(t.id)}')"><div class="tick">✓</div><div style="flex:1"><div style="text-decoration:line-through">${esc(t.title)}</div>${t.tempv != null ? `<div class="muted" style="font-size:12px">🌡 ${esc(t.tempv)}°C</div>` : ''}</div><span class="muted" style="font-size:12px">${esc(nameOf(t.by))} ${esc(S.clock(t.at))}</span></div>`).join('') : ''}`;
+}
+function nameOf(id) { if (id === ME) return 'You'; if (id === 'owner') return 'Owner'; const s = S.staffById(B, id); return s ? s.name : ''; }
+function taskCard(t) {
+  const g = S.TAGS[t.tag] || S.TAGS.other;
+  const who = t.staff.length ? t.staff.map(s => s.id === ME ? 'You' : s.name).join(', ') : S.whoText(B, t.who);
+  const sub = t.s === 'doing' ? `${esc(nameOf(t.by))} started ${esc(S.clock(t.startAt || t.at))}` : (t.due ? 'by ' + esc(S.t12(t.due)) : '') + (MINE ? '' : ' · ' + esc(who));
+  const btn = t.s === 'doing'
+    ? `<div class="row" style="margin-top:10px"><button class="btn" style="flex:1" onclick="doneTask('${esc(t.id)}')">✓ Done</button><button class="btn3" onclick="taskSheet('${esc(t.id)}')">Note</button></div>`
+    : `<div class="row" style="margin-top:10px"><button class="btn2" style="flex:1" onclick="startTask('${esc(t.id)}')">▶ Start</button><button class="btn" style="padding:12px 16px" onclick="doneTask('${esc(t.id)}')">✓ Done</button></div>`;
+  return `<div class="card task ${t.s} ${t.late ? 'late' : ''}"><div class="row" style="gap:6px"><span class="tag" style="background:${g.bg};color:${g.fg}">${esc(g.name)}</span>${t.late ? '<span class="tag" style="background:var(--pink);color:#fff">Late</span>' : ''}</div>
+    <div class="tt">${esc(t.title)}</div><div class="muted" style="font-size:13px">${sub}</div>${t.note0 ? `<div class="muted" style="font-size:13px;margin-top:4px">“${esc(t.note0)}”</div>` : ''}${t.note ? `<div style="font-size:13px;margin-top:4px">📝 ${esc(t.note)}</div>` : ''}${btn}</div>`;
+}
+function findT(id) { return S.tasksFor(B, S.today(), true).find(t => t.id === id); }
+function startTask(id) { sendOp({ t: 'status', task: id, date: S.today(), s: 'doing' }); }
+function doneTask(id) {
+  const t = findT(id);
+  if (t && t.temp) { taskSheet(id, true); return; }
+  sendOp({ t: 'status', task: id, date: S.today(), s: 'done' }).then(ok => ok && toast('Done ✓'));
+}
+function taskSheet(id, forDone) {
+  const t = findT(id); if (!t) return;
+  $('sheetIn').innerHTML = `<div style="font-size:19px;font-weight:900;margin-bottom:12px">${esc(t.title)}</div>
+    ${t.temp ? `<div class="f"><label>Fridge temperature (°C)</label><input id="sTemp" type="number" inputmode="decimal" step="0.1" placeholder="e.g. 4" value="${t.tempv != null ? esc(t.tempv) : ''}"></div>` : ''}
+    <div class="f"><label>Note (optional)</label><textarea id="sNote" rows="2" maxlength="300" placeholder="e.g. 2 boxes short, called supplier">${esc(t.note || '')}</textarea></div>
+    <div class="row">${t.s !== 'todo' && !forDone ? `<button class="btn3" onclick="undo('${esc(id)}')">Undo</button>` : ''}<button class="btn" style="flex:1" onclick="saveSheet('${esc(id)}',${forDone || t.s === 'done' ? 1 : 0})">${forDone || t.s !== 'done' ? '✓ Save &amp; done' : 'Save'}</button></div>`;
+  $('sheet').classList.add('on'); setTimeout(() => { const i = $('sTemp') || $('sNote'); if (i && forDone) i.focus(); }, 50);
+}
+function closeSheet() { $('sheet').classList.remove('on'); }
+function saveSheet(id, done) {
+  const t = findT(id), op = { t: 'status', task: id, date: S.today(), s: 'done', note: $('sNote').value.trim() };
+  if ($('sTemp')) { const v = $('sTemp').value.trim(); if (t.temp && v === '') { toast('Type the temperature first', true); return; } op.temp = +v; if (op.temp < 2 || op.temp > 8) toast('⚠ ' + op.temp + '°C is outside 2–8°C. Tell the owner.', true, 6000); }
+  closeSheet(); sendOp(op).then(ok => ok && !(op.temp < 2 || op.temp > 8) && toast('Done ✓'));
+}
+function undo(id) { closeSheet(); sendOp({ t: 'status', task: id, date: S.today(), s: 'todo' }); }
+
+function week() {
+  const mon = S.addDays(S.monday(S.today()), WEEKOFF * 7), dates = S.weekDates(mon), pub = (B.pub || {})[mon];
+  let body;
+  if (!pub) body = `<div class="card muted">The schedule for this week isn't posted yet.</div>`;
+  else {
+    const hrs = S.weekHours(B, mon, true)[ME] || 0;
+    body = dates.map(d => {
+      const c = S.cell(B, (pub.sched[d] || {})[ME]), td = d === S.today();
+      const bg = c ? c.color : '#17204A', fg = !c || c.kind === 'off' ? '#A9B6EA' : S.textOn(c.color);
+      return `<div class="day" style="background:${bg};color:${fg};${td ? 'box-shadow:0 0 0 3px var(--lime)' : ''}"><div style="width:62px"><div style="font-weight:900;font-size:17px">${S.DAYS[S.dow(d)]}</div><div style="font-size:12px;opacity:.85">${esc(S.short(d))}</div></div>
+        <div style="flex:1;font-weight:800;font-size:17px">${c ? esc(c.kind === 'off' ? 'Day off' : c.name) : 'No shift'}</div><div style="font-weight:700">${c && c.s ? esc(S.range(c.s, c.e)) : ''}</div></div>`;
+    }).join('') + `<div class="muted" style="text-align:right;margin-top:4px">${+hrs.toFixed(1)} hours this week</div>` + team(mon, pub);
+  }
+  return `<div class="row" style="justify-content:space-between;margin-bottom:12px"><button class="btn3" onclick="WEEKOFF--;render()" ${WEEKOFF <= -1 ? 'disabled style="opacity:.4"' : ''}>◀</button><div style="font-weight:900;text-align:center">${WEEKOFF === 0 ? 'This week' : WEEKOFF === 1 ? 'Next week' : WEEKOFF === -1 ? 'Last week' : ''}<div class="muted" style="font-size:13px;font-weight:600">${esc(S.weekLabel(mon))}</div></div><button class="btn3" onclick="WEEKOFF++;render()" ${WEEKOFF >= 2 ? 'disabled style="opacity:.4"' : ''}>▶</button></div>` + body;
+}
+function team(mon, pub) {
+  const st = S.activeStaff(B), dates = S.weekDates(mon);
+  return `<div class="h">Whole team</div><div class="card" style="padding:10px;overflow-x:auto"><table style="border-collapse:separate;border-spacing:3px;width:100%;font-size:11px;font-weight:800;text-align:center">
+    <tr><td></td>${dates.map(d => `<td class="muted">${S.DAYS[S.dow(d)].slice(0, 2)}</td>`).join('')}</tr>
+    ${st.map(s => `<tr><td style="text-align:left;white-space:nowrap;padding-right:4px">${esc(s.name)}</td>${dates.map(d => { const c = S.cell(B, (pub.sched[d] || {})[s.id]); return `<td style="background:${c ? c.color : '#0C1230'};color:${!c || c.kind === 'off' ? '#6E79AE' : S.textOn(c.color)};border-radius:6px;padding:6px 1px">${c ? esc(c.kind === 'off' ? 'Off' : c.kind === 'custom' ? S.t12s(c.s) : c.name.slice(0, 3)) : ''}</td>`; }).join('')}</tr>`).join('')}</table></div>`;
+}
+
+function ask() {
+  const mon = S.monday(S.today()), days = [];
+  for (let i = 0; i < 21; i++) { const d = S.addDays(S.today(), i); if ((B.pub || {})[S.monday(d)]) days.push(d); }
+  const st = S.activeStaff(B).filter(s => s.id !== ME);
+  const mine = (B.reqs || []).filter(r => r.from === ME || r.with === ME).sort((a, b) => (b.at || '').localeCompare(a.at || '')).slice(0, 10);
+  const stc = { pending: ['#FFB84D', 'Waiting'], ok: ['#C4F135', 'Approved'], no: ['#FF5C8A', 'Declined'] };
+  return `<div class="h" style="margin-top:4px">Ask the owner</div>
+  <div class="card">
+    <div class="seg" style="margin-top:0;background:#0C1230"><button id="kSwap" class="on" onclick="kind('swap')">Swap a shift</button><button id="kOff" onclick="kind('off')">Day off</button></div>
+    <div class="f" style="margin-top:12px"><label>Which day</label><select id="aDate" onchange="askHint()">${days.map(d => { const c = myCell(d); return `<option value="${d}">${esc(S.nice(d))} · ${esc(c ? (c.kind === 'off' ? 'Off' : c.name) : 'no shift')}</option>`; }).join('') || '<option value="">No posted days yet</option>'}</select></div>
+    <div class="f" id="aWithF"><label>Swap with</label><select id="aWith" onchange="askHint()">${st.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></div>
+    <div class="muted" id="aHint" style="font-size:13px;margin:-4px 0 10px"></div>
+    <div class="f"><label>Reason (optional)</label><input id="aWhy" maxlength="200" placeholder="e.g. family event"></div>
+    <button class="btn" style="width:100%" onclick="sendReq()" ${days.length ? '' : 'disabled'}>Send request</button>
+  </div>
+  <div class="h">My requests</div>
+  ${mine.map(r => { const s = stc[r.status] || stc.pending; const other = r.from === ME ? (r.kind === 'swap' ? 'Swap with ' + nameOf(r.with) : 'Day off') : nameOf(r.from) + ' wants to swap with you'; return `<div class="card req"><div style="flex:1"><b>${esc(S.nice(r.date))}</b><div class="muted" style="font-size:13px">${esc(other)}</div></div><span class="st" style="background:${s[0]};color:#0C1230">${s[1]}</span>${r.from === ME && r.status === 'pending' ? `<button class="btn3" style="padding:7px 10px" onclick="cancelReq('${esc(r.id)}')">✕</button>` : ''}</div>`; }).join('') || '<div class="muted">None yet.</div>'}
+  <p class="muted" style="font-size:12px;margin-top:12px">For a swap, talk to the other person first. The owner approves it, then both schedules change.</p>`;
+}
+let KIND = 'swap';
+function kind(k) { KIND = k; $('kSwap').classList.toggle('on', k === 'swap'); $('kOff').classList.toggle('on', k === 'off'); $('aWithF').style.display = k === 'swap' ? 'block' : 'none'; askHint(); }
+function askHint() {
+  const d = $('aDate').value; if (!d) return;
+  if (KIND !== 'swap') { $('aHint').textContent = ''; return; }
+  const w = $('aWith').value, day = S.schedDay(B, d, true) || {};
+  const a = S.cell(B, day[ME]), b = S.cell(B, day[w]);
+  const t = c => c ? (c.kind === 'off' ? 'Off' : c.name + ' ' + S.range(c.s, c.e)) : 'no shift';
+  $('aHint').textContent = `You get: ${t(b)} · they get: ${t(a)}`;
+}
+function sendReq() {
+  const d = $('aDate').value; if (!d) return;
+  const op = { t: 'req', id: S.uid('r'), kind: KIND, date: d, reason: $('aWhy').value.trim() };
+  if (KIND === 'swap') { op.with = $('aWith').value; if (!op.with) { toast('Pick who to swap with', true); return; } }
+  sendOp(op).then(ok => ok && toast('Request sent ✓ The owner will see it on the PC.', false, 3500));
+}
+function cancelReq(id) { sendOp({ t: 'cancelReq', id }); }
+
+load(); setInterval(() => { if (!$('sheet').classList.contains('on') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) load(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+// re-render after the ask form so the hint shows
+const _r = render; render = function () { _r(); if (VIEW === 'ask' && $('aDate')) { kind(KIND); } };
+</script>
+</body>
+</html>

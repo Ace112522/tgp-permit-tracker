@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TGP Staff Board</title>
+<link rel="icon" href="icons/icon.png">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#070B1F;--base:#0C1230;--card:#17204A;--line:#22306A;--muted:#8C97C9;--soft:#A9B6EA;--blue:#3D7BFF;--lime:#C4F135;--pink:#FF5C8A;--violet:#B48CFF;--sky:#4CC9F0;--text:#F2F5FF}
+html,body{height:100%}
+body{font-family:"Segoe UI",Roboto,Arial,sans-serif;background:var(--base);color:var(--text);font-size:14px;display:flex;flex-direction:column}
+button{font:inherit;cursor:pointer;border:0}
+input,select,textarea{font:inherit;color:var(--text);background:var(--base);border:2px solid var(--line);border-radius:10px;padding:8px 10px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--blue)}
+.top{height:74px;background:linear-gradient(90deg,#12205E,#1B2F86);display:flex;align-items:center;padding:0 24px;gap:16px;flex:none}
+.logo{width:44px;height:44px;border-radius:13px;background:var(--lime);display:grid;place-items:center;flex:none}
+.ttl{font-size:22px;font-weight:800}.sub{font-size:13px;color:var(--soft)}
+.tabs{display:flex;gap:4px;margin-left:auto}
+.tab{background:none;color:var(--soft);padding:8px 16px;border-radius:99px;font-weight:700}
+.tab.on{background:#0C1230;color:var(--text)}
+.btn{background:var(--lime);color:#0C1230;font-weight:800;border-radius:12px;padding:9px 16px}
+.btn2{background:var(--blue);color:#fff;font-weight:800;border-radius:12px;padding:9px 16px}
+.btn3{background:#22306A;color:var(--text);font-weight:700;border-radius:12px;padding:9px 14px}
+.btnx{background:none;color:var(--pink);font-weight:700;padding:9px 10px}
+.btn:disabled,.btn2:disabled,.btn3:disabled{opacity:.45;cursor:default}
+.sm{padding:6px 11px;font-size:13px;border-radius:10px}
+main{flex:1;overflow:auto;padding:18px 22px}
+.card{background:var(--card);border-radius:16px;padding:16px}
+.h{font-size:14px;font-weight:800;letter-spacing:.03em;margin-bottom:10px;display:flex;align-items:center;gap:8px;text-transform:uppercase}
+.muted{color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px}
+.av{border-radius:50%;display:inline-grid;place-items:center;font-weight:800;flex:none}
+.pill{display:inline-flex;align-items:center;gap:8px;background:var(--card);border-radius:99px;padding:4px 14px 4px 4px;font-size:13px}
+.tag{font-size:11px;font-weight:800;padding:3px 8px;border-radius:6px;text-transform:uppercase;letter-spacing:.04em;display:inline-block}
+.navd{display:flex;align-items:center;gap:6px}
+.navd button{background:#17204A;color:var(--text);border-radius:10px;width:34px;height:34px;font-weight:900}
+.navd .lbl{font-weight:800;font-size:16px;min-width:200px;text-align:center}
+/* board */
+.cols{display:flex;gap:16px;align-items:flex-start;margin-top:14px}
+.col{flex:1;background:var(--card);border-radius:18px;padding:14px;border-top:8px solid;min-height:300px}
+.col.over{outline:3px dashed var(--lime);outline-offset:-3px}
+.tcard{background:var(--base);border-radius:14px;padding:12px 13px;margin-bottom:10px;cursor:grab}
+.tcard.late{box-shadow:inset 0 0 0 3px var(--pink)}
+.tcard .tt{font-weight:700;font-size:15px;margin:6px 0 8px}
+.tcard.done .tt{color:var(--soft)}
+.cnt{border-radius:99px;padding:2px 10px;font-size:13px;font-weight:800}
+.add{border:2px dashed #3D4A85;border-radius:14px;padding:10px;text-align:center;color:var(--muted);font-size:13px;cursor:pointer;background:none;width:100%}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.warn{background:#3a1430;color:#FFC2D4;border-radius:12px;padding:8px 14px;font-weight:700}
+/* shifts grid */
+.grid{display:grid;gap:8px}
+.gcell{border-radius:12px;padding:8px 6px;text-align:center;height:62px;display:flex;flex-direction:column;justify-content:center;cursor:pointer;position:relative}
+.gcell:hover{outline:3px solid var(--lime)}
+.gcell b{font-size:15px}.gcell small{font-size:11px;opacity:.85}
+.gday{text-align:center;font-weight:800;font-size:14px;padding:6px;border-radius:10px;color:var(--soft)}
+.gday.today{background:var(--lime);color:#0C1230}
+.empty{background:transparent;border:2px dashed #2A3670;color:var(--muted)}
+.menu{position:fixed;background:#1B2556;border-radius:14px;padding:8px;box-shadow:0 12px 40px rgba(0,0,0,.5);z-index:50;min-width:220px}
+.menu button{display:flex;width:100%;align-items:center;gap:10px;background:none;color:var(--text);padding:8px 10px;border-radius:9px;text-align:left}
+.menu button:hover{background:#22306A}
+.sw{width:16px;height:16px;border-radius:5px;display:inline-block;flex:none}
+/* modal */
+.ov{position:fixed;inset:0;background:rgba(4,7,20,.7);display:none;align-items:center;justify-content:center;z-index:40}
+.ov.on{display:flex}
+.modal{background:var(--card);border-radius:20px;padding:22px;width:520px;max-width:94vw;max-height:92vh;overflow:auto}
+.modal h2{font-size:20px;margin-bottom:14px}
+.f{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.f label{font-size:12px;font-weight:800;color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{background:#0C1230;border:2px solid var(--line);color:var(--soft);border-radius:99px;padding:5px 11px;font-weight:700;font-size:13px}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+table{width:100%;border-collapse:collapse}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;color:var(--muted);text-transform:uppercase}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--lime);color:#0C1230;font-weight:800;padding:12px 20px;border-radius:14px;z-index:60;display:none;max-width:80vw}
+.toast.err{background:var(--pink);color:#fff}
+.req{background:var(--base);border-radius:14px;padding:12px;margin-bottom:10px}
+.req.pending{box-shadow:inset 0 0 0 3px var(--pink)}
+.hbar{flex:1;height:12px;background:var(--base);border-radius:8px;overflow:hidden}
+.hbar i{display:block;height:100%;border-radius:8px}
+.qr img{width:220px;height:220px;border-radius:12px;background:#fff;padding:6px}
+.banner{background:#12205E;border-radius:16px;padding:18px 20px;margin-bottom:14px;display:flex;align-items:center;gap:14px}
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="logo"><svg width="28" height="28" viewBox="0 0 28 28"><rect x="4" y="6" width="20" height="18" rx="4" fill="#0C1230"/><rect x="8" y="3" width="3" height="7" rx="1.5" fill="#0C1230"/><rect x="17" y="3" width="3" height="7" rx="1.5" fill="#0C1230"/><path d="M9 16l3.5 3.5L19 13" stroke="#C4F135" stroke-width="3" fill="none" stroke-linecap="round"/></svg></div>
+  <div><div class="ttl">TGP Staff Board</div><div class="sub" id="sub">Loading…</div></div>
+  <div class="tabs">
+    <button class="tab on" data-tab="tasks" onclick="tab('tasks')">Tasks</button>
+    <button class="tab" data-tab="shifts" onclick="tab('shifts')">Shifts <span id="reqBadge"></span></button>
+    <button class="tab" data-tab="settings" onclick="tab('settings')">Staff &amp; settings</button>
+  </div>
+  <div id="topBtn"></div>
+</div>
+<main id="main"></main>
+<div class="ov" id="ov" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+<script src="core.js"></script>
+<script src="lib/qrcode.js"></script>
+<script>
+'use strict';
+const S = SB, esc = S.esc, $ = id => document.getElementById(id);
+let B = null, REV = '', KEYS = {}, LAN = {}, TAB = 'tasks', VDATE = S.today(), VWEEK = S.monday(S.today()), saving = false, dirtyLater = false;
+const API = (p, o) => fetch(p, o);
+
+function toast(t, err, ms) { const e = $('toast'); e.textContent = t; e.className = 'toast' + (err ? ' err' : ''); e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms || 2600); }
+
+// ---------- load / save ----------
+async function load(first) {
+  try {
+    const r = await API('/api/state'); const j = await r.json();
+    if (saving) return;
+    REV = j.rev; let b = j.board;
+    let changed = false;
+    if (!b) { b = S.newBoard(); changed = true; }
+    if (S.applyOps(b, j.ops)) changed = true;
+    const before = JSON.stringify(B);
+    B = b;
+    if (changed) await save(true);
+    if (first || JSON.stringify(B) !== before) render();
+  } catch (e) { $('sub').textContent = "Can't reach the helper. Close this window and open TGP Staff Board again."; }
+}
+async function save(quiet) {
+  if (saving) { dirtyLater = true; return; }
+  saving = true;
+  try {
+    const r = await API('/api/save', { method: 'POST', headers: { 'X-SB-Save': '1', 'X-If-Rev': REV, 'Content-Type': 'application/json' }, body: JSON.stringify(B) });
+    const j = await r.json();
+    if (r.status === 409) { saving = false; toast('Changed in another window: reloaded. Please do that again.', true, 4000); await load(true); return; }
+    if (!j.ok) throw new Error(j.error || r.status);
+    REV = j.rev; if (!quiet) toast('Saved ✓', false, 1200);
+  } catch (e) { toast("Couldn't save: " + e.message, true, 4000); }
+  saving = false;
+  if (dirtyLater) { dirtyLater = false; save(true); }
+}
+function commit(msg) { render(); save(true); if (msg) toast(msg, false, 1800); }
+async function loadKeys() { try { const j = await (await API('/api/keys')).json(); KEYS = j.keys || {}; } catch (e) { } try { LAN = await (await API('/api/lan-info')).json(); } catch (e) { } }
+
+function tab(t) { TAB = t; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === t)); closeMenu(); render(); }
+function render() {
+  if (!B) return;
+  const pend = (B.reqs || []).filter(r => r.status === 'pending').length;
+  $('reqBadge').innerHTML = pend ? `<span class="cnt" style="background:var(--pink);color:#fff;margin-left:4px">${pend}</span>` : '';
+  if (TAB === 'tasks') renderTasks(); else if (TAB === 'shifts') renderShifts(); else renderSettings();
+}
+
+// ---------- TASKS ----------
+function renderTasks() {
+  $('sub').textContent = 'Tasks · ' + S.nice(VDATE) + (VDATE === S.today() ? ' (today)' : '');
+  $('topBtn').innerHTML = `<button class="btn" onclick="taskModal()">+ New task</button>`;
+  const tasks = S.tasksFor(B, VDATE, false);
+  const duty = S.onDuty(B, VDATE, false);
+  const late = tasks.filter(t => t.late);
+  const fr = fridgeLog(1)[0];
+  const col = (key, name, color, list) => `<div class="col" style="border-color:${color}" data-col="${key}" ondragover="dragOver(event)" ondragleave="this.classList.remove('over')" ondrop="drop(event,'${key}')">
+    <div class="h" style="justify-content:space-between"><span>${name}</span><span class="cnt" style="background:${color};color:${S.textOn(color)}">${list.length}</span></div>
+    ${list.map(tcard).join('') || `<div class="muted" style="padding:6px 2px 12px">Nothing here.</div>`}
+    ${key === 'todo' ? `<button class="add" onclick="taskModal()">+ add a task</button>` : `<div class="add" style="cursor:default">drag a card here</div>`}</div>`;
+  $('main').innerHTML = `
+  <div class="bar">
+    <div class="navd"><button onclick="moveDay(-1)">◀</button><div class="lbl">${esc(S.nice(VDATE))}</div><button onclick="moveDay(1)">▶</button></div>
+    ${VDATE !== S.today() ? `<button class="btn3 sm" onclick="VDATE=S.today();render()">Today</button>` : ''}
+    <input type="date" value="${VDATE}" onchange="if(this.value){VDATE=this.value;render()}" style="padding:5px 8px">
+    <div style="flex:1"></div>
+    ${late.length ? `<span class="warn">⚠ ${late.length} late</span>` : ''}
+    <button class="btn3 sm" onclick="fridgeModal()">🌡 Fridge log${fr ? ': ' + esc(fr.temp) + '°C ' + esc(S.short(fr.date)) + ' ' + esc(S.clock(fr.at)) : ''}</button>
+  </div>
+  <div class="bar" style="margin-top:14px"><b style="font-size:13px;letter-spacing:.04em">ON DUTY ${VDATE === S.today() ? 'TODAY' : ''}</b>
+    ${duty.length ? duty.map(x => `<span class="pill">${S.avatar(x.staff, 28)}<b>${esc(x.staff.name)}</b><span class="muted">${esc(S.t12s(x.cell.s))}–${esc(S.t12s(x.cell.e))}</span></span>`).join('') : `<span class="muted">${B.staff.length ? 'Nobody is scheduled. Set shifts in the Shifts tab.' : 'Add your staff first in Staff & settings.'}</span>`}
+  </div>
+  <div class="cols">
+    ${col('todo', 'To do', '#3D7BFF', tasks.filter(t => t.s === 'todo'))}
+    ${col('doing', 'Doing', '#B48CFF', tasks.filter(t => t.s === 'doing'))}
+    ${col('done', 'Done', '#C4F135', tasks.filter(t => t.s === 'done'))}
+  </div>`;
+}
+function tagHtml(t) { const g = S.TAGS[t] || S.TAGS.other; return `<span class="tag" style="background:${g.bg};color:${g.fg}">${esc(g.name)}</span>`; }
+function tcard(t) {
+  const who = t.staff.length ? t.staff.map(s => `${S.avatar(s, 24)}<span style="font-size:13px">${esc(s.name)}</span>`).join(' ') : `<span class="muted" style="font-size:13px">${esc(S.whoText(B, t.who))}</span>`;
+  const by = t.by ? (S.staffById(B, t.by) || { name: t.by === 'owner' ? 'You' : '?' }).name : '';
+  let when = t.due ? 'by ' + S.t12(t.due) : '';
+  if (t.s === 'doing') when = (by ? by + ' · ' : '') + 'since ' + S.clock(t.startAt || t.at);
+  if (t.s === 'done') when = (by ? by + ' · ' : '') + S.clock(t.at);
+  return `<div class="tcard ${t.late ? 'late' : ''} ${t.s}" draggable="true" ondragstart="event.dataTransfer.setData('text/plain','${esc(t.id)}')" onclick="taskModal('${esc(t.id)}')">
+    <div class="row" style="gap:6px">${tagHtml(t.tag)}${t.late ? '<span class="tag" style="background:var(--pink);color:#fff">Late</span>' : ''}${t.duty ? '<span class="muted" style="font-size:12px;margin-left:auto" title="Repeats">🔁</span>' : ''}</div>
+    <div class="tt">${esc(t.title)}</div>
+    ${t.tempv != null ? `<div style="font-weight:800;color:var(--sky);margin:-4px 0 6px">🌡 ${esc(t.tempv)}°C</div>` : ''}
+    ${t.note ? `<div class="muted" style="font-size:13px;margin:-2px 0 8px">“${esc(t.note)}”</div>` : ''}
+    <div class="row" style="gap:6px">${who}<span class="muted" style="margin-left:auto;font-size:12px">${esc(when)}</span></div></div>`;
+}
+function moveDay(n) { VDATE = S.addDays(VDATE, n); render(); }
+function dragOver(e) { e.preventDefault(); e.currentTarget.classList.add('over'); }
+function drop(e, col) { e.preventDefault(); e.currentTarget.classList.remove('over'); setStatus(e.dataTransfer.getData('text/plain'), col); }
+function setStatus(id, s, extra) {
+  const prev = B.st[id] || {};
+  if (s === 'todo') delete B.st[id];
+  else B.st[id] = Object.assign({}, prev, { s, by: 'owner', at: new Date().toISOString(), startAt: s === 'doing' ? new Date().toISOString() : prev.startAt }, extra || {});
+  commit();
+}
+function findTask(id) { return S.tasksFor(B, (id.split('@')[1]) || ((B.tasks.find(t => t.id === id) || {}).date) || VDATE, false).find(t => t.id === id); }
+
+function whoOptions(sel) {
+  const o = [`<option value="any">Anyone on duty</option>`];
+  for (const t of B.shiftTypes) o.push(`<option value="shift:${esc(t.id)}">Whoever works ${esc(t.name)}</option>`);
+  for (const s of S.activeStaff(B)) o.push(`<option value="${esc(s.id)}">${esc(s.name)}</option>`);
+  return o.join('').replace(`value="${esc(sel || 'any')}"`, `value="${esc(sel || 'any')}" selected`);
+}
+function tagChips(sel) { return Object.keys(S.TAGS).map(k => `<button type="button" class="chip ${k === (sel || 'other') ? 'on' : ''}" data-tag="${k}" onclick="pickChip(this,'tag')">${esc(S.TAGS[k].name)}</button>`).join(''); }
+function pickChip(el) { el.parentNode.querySelectorAll('.chip').forEach(c => c.classList.remove('on')); el.classList.add('on'); }
+function dayChips(days) { return [1, 2, 3, 4, 5, 6, 0].map(d => `<button type="button" class="chip ${days.indexOf(d) >= 0 ? 'on' : ''}" data-d="${d}" onclick="this.classList.toggle('on')">${S.DAYS[d]}</button>`).join(''); }
+function repFields(rep) {
+  rep = rep || { k: 'none' };
+  return `<div class="f"><label>Repeat</label><select id="mRep" onchange="repShow()">
+    <option value="none" ${rep.k === 'none' ? 'selected' : ''}>No, just this day</option>
+    <option value="daily" ${rep.k === 'daily' ? 'selected' : ''}>Every day</option>
+    <option value="weekly" ${rep.k === 'weekly' ? 'selected' : ''}>Certain days of the week</option>
+    <option value="monthly" ${rep.k === 'monthly' ? 'selected' : ''}>Once a month</option></select></div>
+    <div class="f" id="mRepW" style="display:${rep.k === 'weekly' ? 'flex' : 'none'}"><label>Which days</label><div class="chips" id="mDays">${dayChips(rep.days || [S.dow(VDATE)])}</div></div>
+    <div class="f" id="mRepM" style="display:${rep.k === 'monthly' ? 'flex' : 'none'}"><label>Day of the month</label><input id="mDay" type="number" min="1" max="28" value="${rep.day || 1}" style="width:100px"></div>`;
+}
+function repShow() { const v = $('mRep').value; $('mRepW').style.display = v === 'weekly' ? 'flex' : 'none'; $('mRepM').style.display = v === 'monthly' ? 'flex' : 'none'; }
+function readRep() { const v = $('mRep').value; if (v === 'weekly') { const d = [...$('mDays').querySelectorAll('.chip.on')].map(c => +c.dataset.d); return d.length ? { k: 'weekly', days: d } : null; } if (v === 'monthly') return { k: 'monthly', day: Math.min(28, Math.max(1, +$('mDay').value || 1)) }; return { k: v }; }
+
+function openModal(html) { $('modal').innerHTML = html; $('ov').classList.add('on'); const f = $('modal').querySelector('input,textarea'); if (f) setTimeout(() => f.focus(), 30); }
+function closeModal() { $('ov').classList.remove('on'); }
+
+function taskModal(id) {
+  const t = id ? findTask(id) : null;
+  if (!t) {
+    openModal(`<h2>New task</h2>
+      <div class="f"><label>What needs doing</label><input id="mTitle" maxlength="120" placeholder="e.g. Receive ZEN delivery, match PO"></div>
+      <div class="f"><label>Kind</label><div class="chips" id="mTag">${tagChips('other')}</div></div>
+      <div class="row"><div class="f" style="flex:1"><label>Day</label><input id="mDate" type="date" value="${VDATE}"></div><div class="f" style="flex:1"><label>Do it by (optional)</label><input id="mDue" type="time"></div></div>
+      <div class="f"><label>Who</label><select id="mWho">${whoOptions('any')}</select></div>
+      ${repFields({ k: 'none' })}
+      <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn3" onclick="closeModal()">Cancel</button><button class="btn" onclick="addTask()">Add task</button></div>`);
+    return;
+  }
+  const d = t.duty ? B.duties.find(x => x.id === t.duty) : null;
+  const by = t.by ? (S.staffById(B, t.by) || { name: t.by === 'owner' ? 'You (PC)' : '?' }).name : '';
+  openModal(`<h2>${esc(t.title)}</h2>
+    <div class="row" style="margin-bottom:12px;gap:8px">${tagHtml(t.tag)}<span class="muted">${esc(S.nice(t.date))}${t.due ? ' · by ' + esc(S.t12(t.due)) : ''} · ${esc(S.whoText(B, t.who))}</span></div>
+    ${d ? `<div class="muted" style="margin-bottom:12px">🔁 Repeating duty: ${esc(S.repText(d.rep))}. <a href="#" style="color:var(--sky)" onclick="closeModal();dutyModal('${esc(d.id)}');return false">Change the repeating duty</a></div>` : ''}
+    <div class="f"><label>Status</label><div class="chips">
+      ${['todo', 'doing', 'done'].map(s => `<button class="chip ${t.s === s ? 'on' : ''}" onclick="setStatus('${esc(t.id)}','${s}',readExtra());closeModal()">${{ todo: 'To do', doing: 'Doing', done: 'Done' }[s]}</button>`).join('')}</div>
+      ${by ? `<div class="muted" style="font-size:13px">Last change: ${esc(by)} at ${esc(S.clock(t.at))}</div>` : ''}</div>
+    ${t.temp ? `<div class="f"><label>Fridge temperature (°C)</label><input id="mTemp" type="number" step="0.1" value="${t.tempv != null ? esc(t.tempv) : ''}" style="width:140px"></div>` : ''}
+    <div class="f"><label>Note</label><textarea id="mNote" rows="2" maxlength="300">${esc(t.note || '')}</textarea></div>
+    <div class="row" style="margin-top:8px"><button class="btnx" onclick="removeTask('${esc(t.id)}')">${d ? 'Skip it this day' : 'Delete task'}</button><div style="flex:1"></div>
+      <button class="btn3" onclick="closeModal()">Close</button><button class="btn" onclick="saveExtra('${esc(t.id)}')">Save note</button></div>`);
+}
+function readExtra() { const o = {}; const n = $('mNote'); if (n && n.value.trim()) o.note = n.value.trim().slice(0, 300); const tp = $('mTemp'); if (tp && tp.value !== '' && isFinite(+tp.value)) o.temp = +tp.value; return o; }
+function saveExtra(id) {
+  const t = findTask(id); const x = readExtra();
+  const cur = Object.assign({}, B.st[id] || { s: t.s === 'todo' ? 'todo' : t.s, by: 'owner', at: new Date().toISOString() });
+  delete cur.note; delete cur.temp; Object.assign(cur, x);
+  if (cur.s === 'todo' && !cur.note && cur.temp == null) delete B.st[id]; else B.st[id] = cur;
+  closeModal(); commit('Saved ✓');
+}
+function removeTask(id) {
+  if (id.indexOf('d:') === 0) { B.skip = B.skip || {}; B.skip[id] = true; }
+  else B.tasks = B.tasks.filter(t => t.id !== id);
+  delete B.st[id]; closeModal(); commit('Removed');
+}
+function addTask() {
+  const title = $('mTitle').value.trim(); if (!title) { toast('Type what needs doing', true); return; }
+  const tag = ($('mTag').querySelector('.chip.on') || {}).dataset.tag || 'other';
+  const date = $('mDate').value || VDATE, due = $('mDue').value || '', who = $('mWho').value;
+  const rep = readRep(); if (!rep) { toast('Pick at least one day', true); return; }
+  if (rep.k === 'none') B.tasks.push({ id: S.uid('t'), date, title, tag, due, who, temp: tag === 'fridge' });
+  else B.duties.push({ id: S.uid('d'), title, tag, due, who, rep, from: date, on: true, temp: tag === 'fridge' });
+  VDATE = date; closeModal(); commit(rep.k === 'none' ? 'Task added ✓' : 'Repeating duty added ✓');
+}
+function fridgeLog(n) {
+  const out = [];
+  for (const id in B.st) { const r = B.st[id]; if (r.temp == null) continue; const date = id.split('@')[1] || ((B.tasks.find(t => t.id === id) || {}).date) || ''; out.push({ id, date, at: r.at, temp: r.temp, by: r.by, note: r.note }); }
+  out.sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  return out.slice(0, n || 60);
+}
+function fridgeModal() {
+  const L = fridgeLog(60);
+  openModal(`<h2>🌡 Fridge log</h2><p class="muted" style="margin-bottom:10px">Saved when a fridge check is marked done with a temperature. Usual safe range for medicine fridges is 2–8 °C.</p>
+  ${L.length ? `<table><tr><th>Day</th><th>Time</th><th>°C</th><th>By</th><th>Note</th></tr>${L.map(r => `<tr><td>${esc(r.date ? S.nice(r.date) : '')}</td><td>${esc(S.clock(r.at))}</td><td style="font-weight:800;color:${r.temp < 2 || r.temp > 8 ? 'var(--pink)' : 'var(--lime)'}">${esc(r.temp)}</td><td>${esc((S.staffById(B, r.by) || { name: r.by === 'owner' ? 'You' : '?' }).name)}</td><td class="muted">${esc(r.note || '')}</td></tr>`).join('')}</table>` : '<p class="muted">No readings yet.</p>'}
+  <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn3" onclick="closeModal()">Close</button></div>`);
+}
+
+// ---------- SHIFTS ----------
+function renderShifts() {
+  const mon = VWEEK, dates = S.weekDates(mon), staff = S.activeStaff(B), pub = (B.pub || {})[mon];
+  const changed = S.weekChangedSincePub(B, mon), hasAny = dates.some(d => Object.keys((B.sched || {})[d] || {}).length);
+  $('sub').textContent = 'Shifts · Week of ' + S.weekLabel(mon);
+  $('topBtn').innerHTML = `<button class="btn" onclick="publish()" ${hasAny && changed ? '' : 'disabled'}>${pub && !changed ? 'Published ✓' : 'Publish week'}</button>`;
+  const cols = `150px repeat(7,1fr)`;
+  let g = `<div class="grid" style="grid-template-columns:${cols}"><div></div>` + dates.map(d => `<div class="gday ${d === S.today() ? 'today' : ''}">${S.DAYS[S.dow(d)]} ${S.parse(d).getDate()}${d === S.today() ? ' · TODAY' : ''}</div>`).join('');
+  for (const s of staff) {
+    g += `<div class="row" style="font-weight:800">${S.avatar(s, 34)}${esc(s.name)}</div>`;
+    for (const d of dates) {
+      const c = S.cell(B, ((B.sched || {})[d] || {})[s.id]);
+      if (!c) g += `<div class="gcell empty" onclick="cellMenu(event,'${s.id}','${d}')"><b>+</b><small>not set</small></div>`;
+      else { const fg = c.kind === 'off' ? '#6E79AE' : S.textOn(c.color); g += `<div class="gcell" style="background:${c.color};color:${fg}" onclick="cellMenu(event,'${s.id}','${d}')"><b>${esc(c.name)}</b><small>${c.s ? esc(S.range(c.s, c.e)) : 'Day off'}</small></div>`; }
+    }
+  }
+  g += '</div>';
+  if (!staff.length) g = `<div class="banner"><b style="font-size:16px">Add your staff first.</b><button class="btn" onclick="tab('settings')">Go to Staff &amp; settings</button></div>`;
+  const legend = B.shiftTypes.map(t => `<span class="row" style="display:inline-flex;margin-right:16px;gap:6px;font-size:13px"><i class="sw" style="background:${t.color}"></i>${esc(t.name)} ${esc(S.range(t.s, t.e))}</span>`).join('') + `<span class="row" style="display:inline-flex;margin-right:16px;gap:6px;font-size:13px"><i class="sw" style="background:#FFB84D"></i>Custom hours</span><span class="row" style="display:inline-flex;gap:6px;font-size:13px"><i class="sw" style="background:#1F2A5C"></i>Day off</span>`;
+  const hrs = S.weekHours(B, mon, false), maxH = Math.max(48, ...Object.values(hrs));
+  const reqs = (B.reqs || []).slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || (b.at || '').localeCompare(a.at || ''));
+  const status = !hasAny ? '<span class="muted">No shifts this week yet.</span>' : pub ? (changed ? `<span class="warn">Changes not on phones yet: click Publish week</span>` : `<span class="muted">✓ On phones since ${esc(S.short(pub.at.slice(0, 10)))} ${esc(S.clock(pub.at))}</span>`) : `<span class="warn">Not published: phones don't see this week yet</span>`;
+  $('main').innerHTML = `
+  <div class="bar">
+    <div class="navd"><button onclick="moveWeek(-7)">◀</button><div class="lbl">${esc(S.weekLabel(mon))}</div><button onclick="moveWeek(7)">▶</button></div>
+    ${mon !== S.monday(S.today()) ? `<button class="btn3 sm" onclick="VWEEK=S.monday(S.today());render()">This week</button>` : ''}
+    ${status}
+    <div style="flex:1"></div>
+    <button class="btn3 sm" onclick="copyLastWeek()">Copy last week</button>
+    <button class="btn2 sm" onclick="sharePic(true)">📋 Copy picture</button>
+    <button class="btn3 sm" onclick="sharePic(false)">Save picture</button>
+  </div>
+  <div style="display:flex;gap:18px;margin-top:14px;align-items:flex-start">
+    <div class="card" style="flex:1"><div class="h">🗓 Who works when <span class="muted" style="font-weight:600;font-size:12px;margin-left:auto;text-transform:none">click a box to change it</span></div>${g}<div style="margin-top:14px">${legend}</div></div>
+    <div style="width:340px;display:flex;flex-direction:column;gap:16px">
+      <div class="card"><div class="h">🔁 Swap &amp; day-off requests</div>${reqs.length ? reqs.slice(0, 8).map(reqHtml).join('') : '<div class="muted">No requests. Staff ask from their phones.</div>'}</div>
+      <div class="card"><div class="h">Hours this week</div>${staff.map(s => `<div class="row" style="margin-bottom:10px">${S.avatar(s, 26)}<div class="hbar"><i style="width:${Math.round(hrs[s.id] / maxH * 100)}%;background:${s.color}"></i></div><span style="width:44px;text-align:right;font-weight:700">${+hrs[s.id].toFixed(1)}h</span></div>`).join('') || '<div class="muted">—</div>'}</div>
+    </div>
+  </div>`;
+}
+function reqHtml(r) {
+  const f = S.staffById(B, r.from) || { name: '?' }, w = S.staffById(B, r.with);
+  const what = r.kind === 'swap' ? `wants to swap with <b>${esc(w ? w.name : '?')}</b>` : 'asks for a <b>day off</b>';
+  const st = r.status === 'pending' ? `<div class="row" style="margin-top:10px"><button class="btn sm" style="flex:1" onclick="decide('${esc(r.id)}',true)">Approve</button><button class="btn3 sm" onclick="decide('${esc(r.id)}',false)">Decline</button></div>`
+    : `<div class="muted" style="font-size:12px;margin-top:6px">${r.status === 'ok' ? '✓ Approved' : '✕ Declined'}</div>`;
+  return `<div class="req ${r.status}"><div class="row" style="gap:8px">${S.avatar(f, 26)}<div><b>${esc(f.name)}</b> ${what}</div></div>
+    <div style="margin-top:6px"><b>${esc(S.nice(r.date))}</b>${r.kind === 'swap' ? ` <span class="muted">(${esc(cellText(r.from, r.date))} ⇄ ${esc(cellText(r.with, r.date))})</span>` : ` <span class="muted">(${esc(cellText(r.from, r.date))})</span>`}</div>
+    ${r.reason ? `<div class="muted" style="font-size:13px;margin-top:4px">“${esc(r.reason)}”</div>` : ''}${st}</div>`;
+}
+function cellText(sid, d) { const c = S.cell(B, ((B.sched || {})[d] || {})[sid]); return c ? (c.s ? c.name + ' ' + S.range(c.s, c.e) : c.name) : 'not set'; }
+function setCell(sid, d, v, alsoPub) {
+  B.sched = B.sched || {}; B.sched[d] = B.sched[d] || {};
+  if (v == null) delete B.sched[d][sid]; else B.sched[d][sid] = v;
+  if (alsoPub) { const p = (B.pub || {})[S.monday(d)]; if (p) { p.sched[d] = p.sched[d] || {}; if (v == null) delete p.sched[d][sid]; else p.sched[d][sid] = v; } }
+}
+function decide(id, ok) {
+  const r = B.reqs.find(x => x.id === id); if (!r) return;
+  r.status = ok ? 'ok' : 'no'; r.decidedAt = new Date().toISOString();
+  if (ok) {
+    const day = (B.sched || {})[r.date] || {};
+    if (r.kind === 'swap') { const a = day[r.from], b = day[r.with]; setCell(r.from, r.date, b == null ? null : b, true); setCell(r.with, r.date, a == null ? null : a, true); }
+    else setCell(r.from, r.date, 'OFF', true);
+  }
+  commit(ok ? 'Approved: schedule and phones updated ✓' : 'Declined');
+}
+function moveWeek(n) { VWEEK = S.addDays(VWEEK, n); render(); }
+function closeMenu() { const m = document.querySelector('.menu'); if (m) m.remove(); }
+function cellMenu(ev, sid, d) {
+  ev.stopPropagation(); closeMenu();
+  const cur = ((B.sched || {})[d] || {})[sid], s = S.staffById(B, sid);
+  const m = document.createElement('div'); m.className = 'menu';
+  m.innerHTML = `<div style="padding:6px 10px 8px;font-weight:800">${esc(s.name)} · ${esc(S.nice(d))}</div>` +
+    B.shiftTypes.map(t => `<button onclick="pickCell('${sid}','${d}','${esc(t.id)}')"><i class="sw" style="background:${t.color}"></i>${esc(t.name)} <span class="muted" style="margin-left:auto">${esc(S.range(t.s, t.e))}</span>${cur === t.id ? ' ✓' : ''}</button>`).join('') +
+    `<button onclick="pickCell('${sid}','${d}','OFF')"><i class="sw" style="background:#1F2A5C;border:1px solid #3D4A85"></i>Day off${cur === 'OFF' ? ' ✓' : ''}</button>
+     <div style="padding:8px 10px;border-top:1px solid var(--line);margin-top:4px"><div style="font-size:12px;font-weight:800;color:var(--soft);margin-bottom:6px">CUSTOM HOURS (this day only)</div>
+     <div class="row" style="gap:6px"><input type="time" id="cuS" value="${cur && cur.s ? cur.s : '08:00'}" style="padding:5px"> – <input type="time" id="cuE" value="${cur && cur.e ? cur.e : '13:00'}" style="padding:5px"><button class="btn sm" onclick="pickCustom('${sid}','${d}')">Set</button></div></div>
+     <button onclick="pickCell('${sid}','${d}',null)" class="muted">Clear (not set)</button>`;
+  document.body.appendChild(m);
+  const r = ev.currentTarget.getBoundingClientRect();
+  m.style.left = Math.min(r.left, innerWidth - 300) + 'px';
+  m.style.top = Math.min(r.bottom + 6, innerHeight - m.offsetHeight - 10) + 'px';
+  m.onclick = e => e.stopPropagation();
+}
+document.addEventListener('click', closeMenu);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); closeModal(); } });
+function pickCell(sid, d, v) { setCell(sid, d, v); closeMenu(); commit(); }
+function pickCustom(sid, d) { const s = $('cuS').value, e = $('cuE').value; if (!S.validTime(s) || !S.validTime(e)) { toast('Pick both times', true); return; } pickCell(sid, d, { s, e }); }
+function copyLastWeek() {
+  const prev = S.addDays(VWEEK, -7); let n = 0;
+  const has = S.weekDates(VWEEK).some(d => Object.keys((B.sched || {})[d] || {}).length);
+  if (has && !confirmTwice('copy')) { toast('This week already has shifts. Click "Copy last week" again to replace them.', false, 4000); return; }
+  for (let i = 0; i < 7; i++) { const src = (B.sched || {})[S.addDays(prev, i)] || {}; B.sched[S.addDays(VWEEK, i)] = JSON.parse(JSON.stringify(src)); n += Object.keys(src).length; }
+  commit(n ? 'Copied last week ✓ Check it, then Publish week.' : 'Last week was empty.');
+}
+function confirmTwice(k) { if (confirmTwice.k === k && Date.now() - confirmTwice.t < 5000) { confirmTwice.k = ''; return true; } confirmTwice.k = k; confirmTwice.t = Date.now(); return false; }
+function publish() {
+  B.pub = B.pub || {}; const snap = {};
+  for (const d of S.weekDates(VWEEK)) snap[d] = JSON.parse(JSON.stringify((B.sched || {})[d] || {}));
+  B.pub[VWEEK] = { at: new Date().toISOString(), sched: snap };
+  // keep the last 16 published weeks
+  const ks = Object.keys(B.pub).sort(); while (ks.length > 16) delete B.pub[ks.shift()];
+  commit('Published ✓ Staff phones show this week now.');
+}
+
+// ---------- Share picture (for FB Messenger): 1440 px wide, under 2048 px tall ----------
+function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function fitText(g, t, max, size, weight) { let s = size; do { g.font = `${weight} ${s}px "Segoe UI", Arial, sans-serif`; s -= 1; } while (g.measureText(t).width > max && s > 12); return t; }
+async function makePic() {
+  const staff = S.activeStaff(B), dates = S.weekDates(VWEEK), n = Math.max(staff.length, 1);
+  const W = 1440, pad = 56, labelW = 190, gap = 14, rowH = n > 6 ? 130 : 150, headH = 300;
+  const H = Math.min(2040, headH + 7 * (rowH + gap) + 110);
+  const cw = (W - pad * 2 - labelW - gap * n) / n;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#0C1230'; g.fillRect(0, 0, W, H);
+  // logo
+  g.fillStyle = '#C4F135'; rr(g, pad, 50, 92, 92, 24); g.fill();
+  g.fillStyle = '#0C1230'; rr(g, pad + 20, 70 + 4, 52, 48, 9); g.fill(); g.fillRect(pad + 31, 64, 8, 18); g.fillRect(pad + 53, 64, 8, 18);
+  g.strokeStyle = '#C4F135'; g.lineWidth = 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(pad + 33, 100); g.lineTo(pad + 43, 110); g.lineTo(pad + 60, 92); g.stroke();
+  g.fillStyle = '#F2F5FF'; g.font = '900 60px "Segoe UI", Arial, sans-serif'; g.textBaseline = 'alphabetic'; g.fillText('TGP Staff Schedule', pad + 120, 102);
+  g.fillStyle = '#C4F135'; g.font = '800 34px "Segoe UI", Arial, sans-serif'; g.fillText('Week of ' + S.weekLabel(VWEEK), pad + 120, 145);
+  // staff header
+  g.textAlign = 'center';
+  staff.forEach((s, i) => {
+    const x = pad + labelW + gap + i * (cw + gap), cx = x + cw / 2;
+    g.font = '900 34px "Segoe UI", Arial, sans-serif'; const nm = fitText(g, s.name, cw - 70, 34, 900); const tw = g.measureText(nm).width;
+    const ax = cx - (tw + 70) / 2 + 28;
+    g.fillStyle = s.color; g.beginPath(); g.arc(ax, 228, 28, 0, Math.PI * 2); g.fill();
+    g.fillStyle = S.textOn(s.color); g.font = '800 26px "Segoe UI", Arial, sans-serif'; g.fillText(S.initials(s.name), ax, 238);
+    g.fillStyle = '#F2F5FF'; fitText(g, s.name, cw - 70, 34, 900); g.textAlign = 'left'; g.fillText(nm, ax + 40, 240); g.textAlign = 'center';
+  });
+  // rows
+  dates.forEach((d, r) => {
+    const y = headH - 20 + r * (rowH + gap);
+    g.textAlign = 'left'; g.fillStyle = d === S.today() ? '#C4F135' : '#F2F5FF'; g.font = '900 40px "Segoe UI", Arial, sans-serif'; g.fillText(S.DAYS[S.dow(d)], pad, y + rowH / 2 + 2);
+    g.fillStyle = '#A9B6EA'; g.font = '800 26px "Segoe UI", Arial, sans-serif'; g.fillText(S.short(d), pad, y + rowH / 2 + 36);
+    g.textAlign = 'center';
+    staff.forEach((s, i) => {
+      const x = pad + labelW + gap + i * (cw + gap);
+      const c2 = S.cell(B, ((B.sched || {})[d] || {})[s.id]);
+      g.fillStyle = c2 ? c2.color : '#141B40'; rr(g, x, y, cw, rowH, 16); g.fill();
+      const fg = !c2 ? '#4A5690' : c2.kind === 'off' ? '#6E79AE' : S.textOn(c2.color);
+      g.fillStyle = fg;
+      const t1 = c2 ? c2.name : '—', t2 = c2 ? (c2.s ? S.range(c2.s, c2.e) : '') : '';
+      fitText(g, t1, cw - 20, 34, 900); g.fillText(t1, x + cw / 2, y + rowH / 2 + (t2 ? -2 : 12));
+      if (t2) { fitText(g, t2, cw - 16, 24, 700); g.fillText(t2, x + cw / 2, y + rowH / 2 + 34); }
+    });
+  });
+  // footer
+  const hrs = S.weekHours(B, VWEEK, false), fy = headH - 20 + 7 * (rowH + gap) + 50;
+  g.textAlign = 'left'; let fx = pad;
+  staff.forEach(s => { g.fillStyle = '#A9B6EA'; g.font = '600 28px "Segoe UI", Arial, sans-serif'; g.fillText(s.name + ' ', fx, fy); fx += g.measureText(s.name + ' ').width; g.fillStyle = '#F2F5FF'; g.font = '800 28px "Segoe UI", Arial, sans-serif'; const h = +hrs[s.id].toFixed(1) + 'h'; g.fillText(h, fx, fy); fx += g.measureText(h).width + 34; });
+  g.textAlign = 'right'; g.fillStyle = '#A9B6EA'; g.font = '600 26px "Segoe UI", Arial, sans-serif'; g.fillText('Made ' + S.short(S.today()) + ' ' + S.clock(new Date().toISOString()), W - pad, fy);
+  return await new Promise(res => c.toBlob(res, 'image/png'));
+}
+async function sharePic(copy) {
+  if (!S.activeStaff(B).length) { toast('Add your staff first', true); return; }
+  try {
+    const blob = await makePic();
+    if (copy) {
+      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('Picture copied ✓ Paste it in Messenger (Ctrl+V). Tip: send in HD for the sharpest picture.', false, 5000); return; }
+      catch (e) { toast("Couldn't copy here, so it was saved to Downloads instead.", false, 4000); }
+    }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'TGP Staff Schedule - week of ' + VWEEK + '.png'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    if (!copy) toast('Picture saved to your Downloads folder ✓', false, 3000);
+  } catch (e) { toast("Couldn't make the picture: " + e.message, true); }
+}
+
+// ---------- SETTINGS ----------
+function renderSettings() {
+  $('sub').textContent = 'Staff, phone links, shift hours and repeating duties';
+  $('topBtn').innerHTML = '';
+  const wifi = LAN.ok ? `Phones on the shop Wi-Fi open <b>http://${esc(LAN.ip)}:${esc(LAN.port)}</b> through their own QR link.` : `Phone access is off${LAN.error ? ': ' + esc(LAN.error) : ''}.`;
+  $('main').innerHTML = `
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start">
+   <div class="card"><div class="h">👥 Staff <span class="muted" style="margin-left:auto;font-weight:600;text-transform:none;font-size:12px">${wifi}</span></div>
+    <table><tr><th>Colour</th><th>Name</th><th>Phone link</th><th>Works here</th></tr>
+    ${B.staff.map(s => `<tr><td><button class="sw" style="width:28px;height:28px;border-radius:50%;background:${s.color}" onclick="nextColor('${s.id}')" title="Change colour"></button></td>
+      <td><input value="${esc(s.name)}" maxlength="24" onchange="renameStaff('${s.id}',this.value)" style="width:100%"></td>
+      <td>${KEYS[s.id] ? `<button class="btn2 sm" onclick="qrModal('${s.id}')">Show QR</button>` : `<button class="btn3 sm" onclick="newKey('${s.id}',true)">Make link</button>`}</td>
+      <td><input type="checkbox" ${s.on !== false ? 'checked' : ''} onchange="toggleStaff('${s.id}',this.checked)" style="width:20px;height:20px"></td></tr>`).join('')}
+    </table>
+    <div class="row" style="margin-top:12px"><input id="newStaff" placeholder="Name" maxlength="24" onkeydown="if(event.key==='Enter')addStaff()"><button class="btn" onclick="addStaff()">+ Add staff</button></div>
+    <p class="muted" style="font-size:12px;margin-top:10px">Untick "Works here" for someone who left: their past records stay, their phone link stops working.</p>
+   </div>
+   <div class="card"><div class="h">⏰ Shift types &amp; hours</div>
+    <table><tr><th>Colour</th><th>Name</th><th>Start</th><th>End</th><th>Hours</th><th></th></tr>
+    ${B.shiftTypes.map(t => `<tr><td><button class="sw" style="width:28px;height:28px;background:${t.color}" onclick="nextTypeColor('${t.id}')"></button></td>
+      <td><input value="${esc(t.name)}" maxlength="18" onchange="editType('${t.id}','name',this.value)" style="width:120px"></td>
+      <td><input type="time" value="${t.s}" onchange="editType('${t.id}','s',this.value)"></td>
+      <td><input type="time" value="${t.e}" onchange="editType('${t.id}','e',this.value)"></td>
+      <td>${S.hours(t)}h</td><td><button class="btnx" onclick="delType('${t.id}')">✕</button></td></tr>`).join('')}
+    </table>
+    <div class="row" style="margin-top:12px"><button class="btn3" onclick="addType()">+ Add shift type</button></div>
+    <p class="muted" style="font-size:12px;margin-top:10px">Changing hours here changes every day that uses this shift. For one day only, click that box in the Shifts tab and use Custom hours.</p>
+   </div>
+   <div class="card" style="grid-column:1 / span 2"><div class="h">🔁 Repeating duties <span class="muted" style="margin-left:auto;font-weight:600;text-transform:none;font-size:12px">These appear on the Tasks board by themselves on the right days.</span></div>
+    <table><tr><th>Duty</th><th>Kind</th><th>By</th><th>Who</th><th>Repeats</th><th>On</th><th></th></tr>
+    ${B.duties.filter(d => !d.gone).map(d => `<tr><td><b>${esc(d.title)}</b></td><td>${tagHtml(d.tag)}</td><td>${esc(d.due ? S.t12(d.due) : '—')}</td><td>${esc(S.whoText(B, d.who))}</td><td>${esc(S.repText(d.rep))}</td>
+      <td><input type="checkbox" ${d.on !== false ? 'checked' : ''} onchange="toggleDuty('${d.id}',this.checked)" style="width:20px;height:20px"></td><td><button class="btn3 sm" onclick="dutyModal('${d.id}')">Edit</button></td></tr>`).join('')}
+    </table>
+    <div class="row" style="margin-top:12px"><button class="btn" onclick="dutyModal()">+ Add repeating duty</button></div>
+   </div>
+  </div>`;
+}
+function addStaff() {
+  const n = $('newStaff').value.trim(); if (!n) return;
+  const used = B.staff.map(s => s.color); const color = S.COLORS.find(c => used.indexOf(c) < 0) || S.COLORS[B.staff.length % S.COLORS.length];
+  const s = { id: 's' + Date.now().toString(36).slice(-6) + Math.random().toString(36).slice(2, 4), name: n, color, on: true };
+  B.staff.push(s); commit(n + ' added ✓'); newKey(s.id, false);
+}
+function renameStaff(id, v) { const s = S.staffById(B, id); v = v.trim(); if (s && v) { s.name = v.slice(0, 24); commit('Saved ✓'); } }
+function nextColor(id) { const s = S.staffById(B, id); s.color = S.COLORS[(S.COLORS.indexOf(s.color) + 1) % S.COLORS.length]; commit(); }
+async function toggleStaff(id, on) { const s = S.staffById(B, id); s.on = on; commit(on ? s.name + ' is back on the board' : s.name + ' hidden; phone link turned off'); if (!on) await newKey(id, false, true); }
+function nextTypeColor(id) { const t = S.typeById(B, id); const pal = ['#3D7BFF', '#4CC9F0', '#B48CFF', '#7BE0C3', '#FF8A5C', '#9FB4FF', '#FF5C8A']; t.color = pal[(pal.indexOf(t.color) + 1) % pal.length]; commit(); }
+function editType(id, k, v) { const t = S.typeById(B, id); if (k !== 'name' && !S.validTime(v)) return; if (k === 'name') { v = v.trim(); if (!v) return; } t[k] = v; commit('Saved ✓ Every day with ' + t.name + ' now uses these hours.'); }
+function addType() { B.shiftTypes.push({ id: 't' + Date.now().toString(36).slice(-5), name: 'New shift', s: '08:00', e: '17:00', color: '#7BE0C3' }); commit(); }
+function delType(id) {
+  let used = 0; for (const d in B.sched) for (const k in B.sched[d]) if (B.sched[d][k] === id) used++;
+  if (used && !confirmTwice('dt' + id)) { toast(`This shift is used ${used} times. Click ✕ again to remove it anyway (those boxes will show "?").`, true, 5000); return; }
+  B.shiftTypes = B.shiftTypes.filter(t => t.id !== id); commit('Removed');
+}
+function toggleDuty(id, on) { const d = B.duties.find(x => x.id === id); d.on = on; d.offFrom = on ? undefined : S.today(); commit(on ? 'Duty on' : 'Duty paused'); }
+function dutyModal(id) {
+  const d = id ? B.duties.find(x => x.id === id) : { title: '', tag: 'other', due: '', who: 'any', rep: { k: 'daily' } };
+  openModal(`<h2>${id ? 'Change repeating duty' : 'New repeating duty'}</h2>
+    <div class="f"><label>Duty</label><input id="mTitle" maxlength="120" value="${esc(d.title)}"></div>
+    <div class="f"><label>Kind</label><div class="chips" id="mTag">${tagChips(d.tag)}</div></div>
+    <div class="row"><div class="f" style="flex:1"><label>Do it by (optional)</label><input id="mDue" type="time" value="${esc(d.due || '')}"></div><div class="f" style="flex:2"><label>Who</label><select id="mWho">${whoOptions(d.who)}</select></div></div>
+    ${repFields(d.rep).replace('<option value="none" ', '<option value="none" disabled ')}
+    <div class="row" style="margin-top:8px">${id ? `<button class="btnx" onclick="delDuty('${esc(id)}')">Delete duty</button>` : ''}<div style="flex:1"></div><button class="btn3" onclick="closeModal()">Cancel</button><button class="btn" onclick="saveDuty('${esc(id || '')}')">Save</button></div>`);
+}
+function saveDuty(id) {
+  const title = $('mTitle').value.trim(); if (!title) { toast('Type the duty', true); return; }
+  const rep = readRep(); if (!rep || rep.k === 'none') { toast('Pick when it repeats', true); return; }
+  const tag = ($('mTag').querySelector('.chip.on') || {}).dataset.tag || 'other';
+  const x = { title, tag, due: $('mDue').value || '', who: $('mWho').value, rep, temp: tag === 'fridge' };
+  if (id) Object.assign(B.duties.find(d => d.id === id), x); else B.duties.push(Object.assign({ id: S.uid('d'), from: S.today(), on: true }, x));
+  closeModal(); commit('Saved ✓');
+}
+function delDuty(id) {
+  if (!confirmTwice('dd' + id)) { toast('Click "Delete duty" again to delete it. (Untick "On" instead to pause it and keep its history.)', true, 5000); return; }
+  // keep past days readable: stop it from tomorrow instead of erasing
+  const d = B.duties.find(x => x.id === id); d.until = S.addDays(S.today(), -1); d.gone = true;
+  closeModal(); commit('Duty stopped (past records kept)');
+}
+async function newKey(id, show, remove) {
+  try {
+    const r = await API('/api/newkey?staff=' + encodeURIComponent(id) + (remove ? '&remove=1' : ''), { method: 'POST', headers: { 'X-SB-Save': '1' } });
+    const j = await r.json(); if (!j.ok) throw new Error('HTTP ' + r.status);
+    await loadKeys(); if (TAB === 'settings') render(); if (show) qrModal(id);
+  } catch (e) { toast("Couldn't make the link: " + e.message, true); }
+}
+function phoneUrl(id) { return LAN.ok && KEYS[id] ? `http://${LAN.ip}:${LAN.port}/#k=${KEYS[id]}` : ''; }
+function qrModal(id) {
+  const s = S.staffById(B, id), u = phoneUrl(id);
+  let img = '<p class="muted">Phone access is off on this PC.</p>';
+  if (u) { try { const q = qrcode(0, 'M'); q.addData(u); q.make(); img = `<img alt="QR code" src="${q.createDataURL(7, 2)}">`; } catch (e) { img = 'QR not available'; } }
+  openModal(`<h2>${esc(s.name)}'s phone link</h2>
+    <div class="row" style="align-items:flex-start;gap:18px"><div class="qr">${img}</div>
+    <div style="flex:1"><ol style="padding-left:18px;line-height:1.7">
+      <li>${esc(s.name)}'s phone must be on the <b>shop Wi-Fi</b>.</li>
+      <li>Scan this code with the phone camera and open the link.</li>
+      <li>In Chrome tap <b>⋮ → Add to Home screen</b>.</li></ol>
+      <p class="muted" style="font-size:12px;margin-top:8px">This link is only for ${esc(s.name)}: ticks from it are saved under their name. Send it privately.</p></div></div>
+    <div class="row" style="margin-top:16px;flex-wrap:wrap"><button class="btn2 sm" onclick="qrPic('${id}',true)" ${u ? '' : 'disabled'}>📋 Copy QR picture</button><button class="btn3 sm" onclick="qrPic('${id}',false)" ${u ? '' : 'disabled'}>Save QR picture</button>
+    <div style="flex:1"></div><button class="btnx" onclick="lockOut('${id}')">New link (old one stops)</button><button class="btn3 sm" onclick="closeModal()">Close</button></div>`);
+}
+async function lockOut(id) { if (!confirmTwice('lk' + id)) { toast('Click again: the old link on their phone will stop working, and they scan the new one.', true, 5000); return; } await newKey(id, true); toast('New link made ✓'); }
+async function qrPic(id, copy) {
+  const s = S.staffById(B, id), u = phoneUrl(id); if (!u) return;
+  const q = qrcode(0, 'M'); q.addData(u); q.make();
+  const im = new Image(); im.src = q.createDataURL(12, 2); await im.decode();
+  const W = 760, H = im.height + 330, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#0C1230'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#C4F135'; g.textAlign = 'center'; g.font = '900 44px "Segoe UI", Arial'; g.fillText('TGP Staff Board', W / 2, 70);
+  g.fillStyle = '#F2F5FF'; g.font = '800 34px "Segoe UI", Arial'; g.fillText(s.name + "'s phone link", W / 2, 120);
+  g.fillStyle = '#fff'; rr(g, (W - im.width) / 2 - 16, 150, im.width + 32, im.height + 32, 20); g.fill(); g.drawImage(im, (W - im.width) / 2, 166);
+  g.fillStyle = '#A9B6EA'; g.font = '600 26px "Segoe UI", Arial'; g.fillText('On the shop Wi-Fi: scan, open, then Add to Home screen', W / 2, im.height + 250);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  if (copy) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); toast('QR picture copied ✓ Paste it in a private chat with ' + s.name + '.', false, 4000); return; } catch (e) { } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'Staff Board link - ' + s.name + '.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('Saved to Downloads ✓');
+}
+
+(async () => { await loadKeys(); await load(true); setInterval(() => { if (!$('ov').classList.contains('on') && !document.querySelector('.menu') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) load(false); }, 5000); setInterval(loadKeys, 60000); })();
+</script>
+</body>
+</html>
