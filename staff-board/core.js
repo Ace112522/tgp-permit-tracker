@@ -158,6 +158,11 @@
         if (['swap', 'off'].indexOf(op.kind) < 0 || !C.validDate(op.date)) continue;
         if (op.kind === 'swap' && (!C.staffById(b, op.with) || op.with === by)) continue;
         b.reqs.push({ id: op.id, kind: op.kind, date: op.date, from: by, with: op.kind === 'swap' ? op.with : '', reason: String(op.reason || '').slice(0, 200), status: 'pending', at: o.at });
+      } else if (op.t === 'stale') {
+        b.alerts = b.alerts || [];
+        if (typeof op.id !== 'string' || op.id.length > 40 || b.alerts.some(a => a.id === op.id)) continue;
+        b.alerts.push({ id: op.id, by, at: o.at, kind: ['shift', 'tasks', 'other'].indexOf(op.kind) >= 0 ? op.kind : 'other', note: String(op.note || '').slice(0, 200), seen: false });
+        if (b.alerts.length > 40) b.alerts.splice(0, b.alerts.length - 40);
       } else if (op.t === 'cancelReq') {
         const i = b.reqs.findIndex(r => r.id === op.id && r.from === by && r.status === 'pending');
         if (i >= 0) b.reqs.splice(i, 1);
@@ -182,6 +187,8 @@
     }
     return false;
   };
+  C.STALE = { shift: 'The schedule looks old or is not posted yet', tasks: 'My tasks look old or wrong', other: 'Something looks out of date' };
+  C.ago = iso => { if (!iso) return ''; const d = new Date(iso); if (isNaN(d)) return ''; const m = Math.round((Date.now() - d) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); if (h < 24) return h + ' h ago'; return C.short(C.ymd(d)) + ' ' + C.clock(iso); };
   C.initials = n => String(n || '?').trim().charAt(0).toUpperCase() || '?';
   C.textOn = hex => { const h = String(hex || '#000').replace('#', ''); const r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b2 = parseInt(h.substr(4, 2), 16); return (r * 299 + g * 587 + b2 * 114) / 1000 > 150 ? '#0C1230' : '#FFFFFF'; };
   C.avatar = (s, px) => `<span class="av" style="width:${px || 30}px;height:${px || 30}px;font-size:${Math.round((px || 30) * .44)}px;background:${C.esc(s ? s.color : '#3D4A85')};color:${C.textOn(s ? s.color : '#3D4A85')}">${C.esc(C.initials(s ? s.name : '?'))}</span>`;

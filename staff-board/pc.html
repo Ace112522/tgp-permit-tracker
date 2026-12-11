@@ -101,7 +101,7 @@ th{font-size:12px;color:var(--muted);text-transform:uppercase}
 <script>
 'use strict';
 const S = SB, esc = S.esc, $ = id => document.getElementById(id);
-let B = null, REV = '', KEYS = {}, LAN = {}, TAB = 'tasks', VDATE = S.today(), VWEEK = S.monday(S.today()), saving = false, dirtyLater = false;
+let B = null, REV = '', KEYS = {}, SEEN = {}, LAN = {}, TAB = 'tasks', VDATE = S.today(), VWEEK = S.monday(S.today()), saving = false, dirtyLater = false;
 const API = (p, o) => fetch(p, o);
 
 function toast(t, err, ms) { const e = $('toast'); e.textContent = t; e.className = 'toast' + (err ? ' err' : ''); e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms || 2600); }
@@ -135,14 +135,20 @@ async function save(quiet) {
   if (dirtyLater) { dirtyLater = false; save(true); }
 }
 function commit(msg) { render(); save(true); if (msg) toast(msg, false, 1800); }
-async function loadKeys() { try { const j = await (await API('/api/keys')).json(); KEYS = j.keys || {}; } catch (e) { } try { LAN = await (await API('/api/lan-info')).json(); } catch (e) { } }
+async function loadKeys() { try { const j = await (await API('/api/keys')).json(); KEYS = j.keys || {}; SEEN = j.seen || {}; } catch (e) { } try { LAN = await (await API('/api/lan-info')).json(); } catch (e) { } }
 
 function tab(t) { TAB = t; document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.tab === t)); closeMenu(); render(); }
+function alertsHtml() {
+  const a = (B.alerts || []).filter(x => !x.seen); if (!a.length) return '';
+  return `<div style="margin-bottom:14px;display:flex;flex-direction:column;gap:8px">${a.map(x => { const s = S.staffById(B, x.by) || { name: '?' }; return `<div class="row" style="background:#3a1430;border-radius:14px;padding:10px 14px;box-shadow:inset 0 0 0 2px var(--pink)"><span style="font-size:20px">📣</span>${S.avatar(s, 28)}<div style="flex:1"><b>${esc(s.name)}:</b> ${esc(S.STALE[x.kind] || S.STALE.other)}${x.note ? ` <span class="muted">“${esc(x.note)}”</span>` : ''}<div class="muted" style="font-size:12px">${esc(S.ago(x.at))}</div></div>${x.kind === 'shift' ? `<button class="btn3 sm" onclick="tab('shifts')">Open Shifts</button>` : ''}<button class="btn sm" onclick="seenAlert('${esc(x.id)}')">Got it</button></div>`; }).join('')}</div>`;
+}
+function seenAlert(id) { const x = (B.alerts || []).find(a => a.id === id); if (x) { x.seen = true; x.seenAt = new Date().toISOString(); } commit(); }
 function render() {
   if (!B) return;
   const pend = (B.reqs || []).filter(r => r.status === 'pending').length;
   $('reqBadge').innerHTML = pend ? `<span class="cnt" style="background:var(--pink);color:#fff;margin-left:4px">${pend}</span>` : '';
   if (TAB === 'tasks') renderTasks(); else if (TAB === 'shifts') renderShifts(); else renderSettings();
+  const ah = alertsHtml(); if (ah) $('main').insertAdjacentHTML('afterbegin', ah);
 }
 
 // ---------- TASKS ----------
@@ -461,10 +467,11 @@ function renderSettings() {
   $('main').innerHTML = `
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start">
    <div class="card"><div class="h">👥 Staff <span class="muted" style="margin-left:auto;font-weight:600;text-transform:none;font-size:12px">${wifi}</span></div>
-    <table><tr><th>Colour</th><th>Name</th><th>Phone link</th><th>Works here</th></tr>
+    <table><tr><th>Colour</th><th>Name</th><th>Phone link</th><th>Phone last updated</th><th>Works here</th></tr>
     ${B.staff.map(s => `<tr><td><button class="sw" style="width:28px;height:28px;border-radius:50%;background:${s.color}" onclick="nextColor('${s.id}')" title="Change colour"></button></td>
       <td><input value="${esc(s.name)}" maxlength="24" onchange="renameStaff('${s.id}',this.value)" style="width:100%"></td>
       <td>${KEYS[s.id] ? `<button class="btn2 sm" onclick="qrModal('${s.id}')">Show QR</button>` : `<button class="btn3 sm" onclick="newKey('${s.id}',true)">Make link</button>`}</td>
+      <td class="muted" style="font-size:13px">${SEEN[s.id] ? esc(S.ago(SEEN[s.id])) : 'never'}</td>
       <td><input type="checkbox" ${s.on !== false ? 'checked' : ''} onchange="toggleStaff('${s.id}',this.checked)" style="width:20px;height:20px"></td></tr>`).join('')}
     </table>
     <div class="row" style="margin-top:12px"><input id="newStaff" placeholder="Name" maxlength="24" onkeydown="if(event.key==='Enter')addStaff()"><button class="btn" onclick="addStaff()">+ Add staff</button></div>
@@ -548,7 +555,8 @@ function qrModal(id) {
     <div style="flex:1"><ol style="padding-left:18px;line-height:1.7">
       <li>${esc(s.name)}'s phone must be on the <b>shop Wi-Fi</b>.</li>
       <li>Scan this code with the phone camera and open the link.</li>
-      <li>In Chrome tap <b>⋮ → Add to Home screen</b>.</li></ol>
+      <li>In Chrome tap <b>⋮ → Add to Home screen</b>.</li>
+      <li>Turn on offline mode once: in Chrome type <b>chrome://flags</b>, search <b>insecure origins</b>, type <b style="user-select:all">http://${esc(LAN.ip)}:${esc(LAN.port)}</b>, choose <b>Enabled</b>, tap <b>Relaunch</b>. The phone app also shows these steps.</li></ol>
       <p class="muted" style="font-size:12px;margin-top:8px">This link is only for ${esc(s.name)}: ticks from it are saved under their name. Send it privately.</p></div></div>
     <div class="row" style="margin-top:16px;flex-wrap:wrap"><button class="btn2 sm" onclick="qrPic('${id}',true)" ${u ? '' : 'disabled'}>📋 Copy QR picture</button><button class="btn3 sm" onclick="qrPic('${id}',false)" ${u ? '' : 'disabled'}>Save QR picture</button>
     <div style="flex:1"></div><button class="btnx" onclick="lockOut('${id}')">New link (old one stops)</button><button class="btn3 sm" onclick="closeModal()">Close</button></div>`);

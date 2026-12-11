@@ -51,6 +51,9 @@ input,select,textarea{font:inherit;color:var(--text);background:var(--card);bord
 .toast{position:fixed;left:16px;right:16px;bottom:86px;background:var(--lime);color:#0C1230;font-weight:800;padding:13px 16px;border-radius:14px;display:none;z-index:40;text-align:center}
 .toast.err{background:var(--pink);color:#fff}
 .off{background:#3a1430;color:#FFC2D4;border-radius:12px;padding:9px 12px;font-weight:700;margin-bottom:10px;display:none}
+.bn{border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px}
+.bn.on2{background:#13294a;color:#A9F0C8;justify-content:space-between}.bn.on2 a{color:var(--soft);font-weight:600}
+.bn.off2{background:#4a3410;color:#FFD9A0}
 .req{display:flex;align-items:center;gap:10px}
 .st{font-size:12px;font-weight:800;padding:4px 9px;border-radius:99px}
 </style>
@@ -71,35 +74,88 @@ const S = SB, esc = S.esc, $ = id => document.getElementById(id);
 // The personal key comes in the QR link (#k=...) and is kept on this phone.
 (function () { const m = location.hash.match(/k=([A-Za-z0-9]+)/); if (m) { localStorage.setItem('sbKey', m[1]); history.replaceState(null, '', location.pathname); } })();
 const KEY = localStorage.getItem('sbKey') || '';
-let B = null, ME = '', VIEW = 'today', MINE = true, WEEKOFF = 0;
+let B = null, ME = '', VIEW = 'today', MINE = true, WEEKOFF = 0, BASE = null, BASEOPS = [], LASTOK = '', SAVEDAT = '';
+// ---- offline copy + outbox (kept on this phone) ----
+const CK = 'sbCache', OK_ = 'sbOutbox';
+function readJ(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+function outbox() { return readJ(OK_, []); }
+function setOutbox(a) { localStorage.setItem(OK_, JSON.stringify(a)); }
+function rebuild() {
+  if (!BASE) return;
+  B = JSON.parse(JSON.stringify(BASE)); S.applyOps(B, BASEOPS);
+  let n = B.opsUpto || 0;
+  for (const x of outbox()) S.applyOps(B, [{ seq: ++n, op: x.op, at: x.at, by: ME }]);
+}
+(function () { const c = readJ(CK, null); if (c && c.key === KEY && c.board) { BASE = c.board; BASEOPS = c.ops || []; ME = c.me; SAVEDAT = c.savedAt; LASTOK = c.savedAt; } })();
 
 function toast(t, err, ms) { const e = $('toast'); e.textContent = t; e.className = 'toast' + (err ? ' err' : ''); e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', ms || 2500); }
-async function api(p, o) { o = o || {}; o.headers = Object.assign({ 'X-Key': KEY }, o.headers || {}); const r = await fetch(p, o); if (r.headers.get('X-Need-Key')) throw new Error('needKey'); return r; }
-
+async function api(p, o) {
+  o = o || {}; o.headers = Object.assign({ 'X-Key': KEY }, o.headers || {});
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 6000); o.signal = ac.signal;
+  try { const r = await fetch(p, o); if (r.headers.get('X-Need-Key')) throw new Error('needKey'); return r; } finally { clearTimeout(tm); }
+}
+async function flush() {
+  let box = outbox();
+  while (box.length) {
+    const r = await api('/api/op', { method: 'POST', headers: { 'X-SB-Save': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(box[0].op) });
+    if (!r.ok) { if (r.status === 400) { box.shift(); setOutbox(box); continue; } throw new Error('HTTP ' + r.status); }
+    box.shift(); setOutbox(box);
+  }
+}
+let loading = false;
 async function load() {
   if (!KEY) { needKey(); return; }
+  if (loading) return; loading = true;
   try {
+    const had = outbox().length;
+    await flush();
     const j = await (await api('/api/state')).json();
     if (!j.board) { $('app').innerHTML = '<div class="card" style="margin-top:40px">The Staff Board is not set up yet on the PC.</div>'; return; }
-    B = j.board; ME = j.me; S.applyOps(B, j.ops);
-    online(true); render();
-  } catch (e) { if (e.message === 'needKey') needKey(); else { online(false); if (B) render(); else $('app').innerHTML = `<div class="card" style="margin-top:40px"><b>Can't reach the shop PC.</b><p class="muted" style="margin-top:6px">Connect to the shop Wi-Fi, and make sure the PC is on.</p><button class="btn2" style="margin-top:12px" onclick="load()">Try again</button></div>`; } }
+    BASE = j.board; BASEOPS = j.ops || []; ME = j.me; LASTOK = SAVEDAT = new Date().toISOString();
+    try { localStorage.setItem(CK, JSON.stringify({ key: KEY, board: BASE, ops: BASEOPS, me: ME, savedAt: SAVEDAT })); } catch (e) { }
+    rebuild(); load.ok = true; render();
+    if (had) toast('PC is back: ' + had + ' saved tick' + (had > 1 ? 's' : '') + ' sent ✓', false, 3500);
+  } catch (e) {
+    if (e.message === 'needKey') { needKey(); return; }
+    load.ok = false; rebuild();
+    if (B) render(); else $('app').innerHTML = `<div class="card" style="margin-top:40px"><b>Can't reach the shop PC.</b><p class="muted" style="margin-top:6px">Connect to the shop Wi-Fi once while the PC is on. After that, this app keeps a copy and works even when the PC is off.</p><button class="btn2" style="margin-top:12px" onclick="load()">Try again</button></div>`;
+  } finally { loading = false; }
 }
-function online(ok) { load.ok = ok; }
 function needKey() { $('nav').style.display = 'none'; $('app').innerHTML = `<div style="text-align:center;padding:50px 10px"><div style="font-size:56px">📱</div><h2 style="margin:10px 0">Scan your QR code</h2><p class="muted">Ask the owner for your Staff Board QR code (on the PC: Staff &amp; settings → Show QR), then scan it while on the shop Wi-Fi.</p></div>`; }
 function go(v) { VIEW = v; window.scrollTo(0, 0); render(); }
 
-async function sendOp(op) {
-  // show it right away, then send it to the PC
-  const fake = { seq: (B.opsUpto || 0) + 1, op, at: new Date().toISOString().slice(0, 19) + 'Z', by: ME };
-  S.applyOps(B, [fake]); render();
-  try {
-    const r = await api('/api/op', { method: 'POST', headers: { 'X-SB-Save': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(op) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    load();
-    return true;
-  } catch (e) { toast(e.message === 'needKey' ? 'Your link stopped working. Scan the new QR code.' : "Not sent: can't reach the PC. Check the shop Wi-Fi and try again.", true, 4500); load(); return false; }
+function sendOp(op) {
+  // saved on the phone first, so nothing is lost while the PC is off
+  const box = outbox(); box.push({ op, at: new Date().toISOString().slice(0, 19) + 'Z' }); setOutbox(box);
+  rebuild(); render();
+  return load().then(() => { if (load.ok === false) toast('Saved on your phone. It will send when the PC is back.', false, 3500); return true; });
 }
+function banner() {
+  const n = outbox().length;
+  if (load.ok === false) return `<div class="bn off2"><div style="flex:1"><b>Offline: can't reach the shop PC</b><div style="font-size:12px;margin-top:2px">Showing the copy from ${esc(S.ago(SAVEDAT))}.${n ? ' ' + n + ' waiting to send.' : ''}</div></div><button class="btn3" style="padding:7px 11px" onclick="load()">Retry</button></div>`;
+  if (load.ok === undefined) return `<div class="bn on2" style="color:var(--soft)"><span>Checking for updates… showing copy from ${esc(S.ago(SAVEDAT))}</span></div>`;
+  return `<div class="bn on2"><span>✓ Up to date · ${esc(S.clock(LASTOK))}${n ? ' · ' + n + ' sending…' : ''}</span><a href="#" onclick="staleSheet();return false">Looks old? Tell the owner</a></div>`;
+}
+function tipSheet() {
+  const o = location.origin;
+  $('sheetIn').innerHTML = `<div style="font-size:19px;font-weight:900;margin-bottom:10px">Turn on offline mode</div>
+  <ol style="padding-left:20px;line-height:1.75;font-size:15px">
+   <li>In Chrome, open a new tab and type <b>chrome://flags</b> in the address bar.</li>
+   <li>In the search box, type <b>insecure origins</b>.</li>
+   <li>Under <b>Insecure origins treated as secure</b>, type<br><b style="color:var(--lime);user-select:all">${esc(o)}</b> <button class="btn3" style="padding:4px 9px;font-size:12px" onclick="navigator.clipboard&&navigator.clipboard.writeText('${esc(o)}').then(()=>toast('Copied'))">Copy</button></li>
+   <li>Set it to <b>Enabled</b>, then tap <b>Relaunch</b>.</li>
+   <li>Open this app again from the home screen while on the shop Wi-Fi. This message disappears when it worked.</li></ol>
+  <button class="btn3" style="width:100%;margin-top:10px" onclick="localStorage.setItem('sbTipHide','1');closeSheet();render()">Hide this reminder</button>`;
+  $('sheet').classList.add('on');
+}
+function staleSheet(kind) {
+  $('sheetIn').innerHTML = `<div style="font-size:19px;font-weight:900;margin-bottom:6px">Tell the owner</div><p class="muted" style="font-size:13px;margin-bottom:12px">Use this if your shift or tasks look old, wrong, or not posted yet. The owner sees it on the PC.</p>
+    <div class="f"><label>What looks wrong</label><select id="stK">${Object.keys(S.STALE).map(k => `<option value="${k}" ${k === kind ? 'selected' : ''}>${esc(S.STALE[k])}</option>`).join('')}</select></div>
+    <div class="f"><label>Note (optional)</label><input id="stN" maxlength="200" placeholder="e.g. next week isn't posted yet"></div>
+    <button class="btn" style="width:100%" onclick="sendStale()">Send</button>`;
+  $('sheet').classList.add('on');
+}
+function sendStale() { const op = { t: 'stale', id: S.uid('a'), kind: $('stK').value, note: $('stN').value.trim() }; closeSheet(); sendOp(op).then(() => { if (load.ok !== false) toast('Sent ✓ The owner will see it on the PC.', false, 3000); }); }
 
 function myCell(date) { const day = S.schedDay(B, date, true); if (!day) return undefined; return S.cell(B, day[ME]); }
 function render() {
@@ -109,7 +165,7 @@ function render() {
   $('nav').style.display = 'flex';
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.v === VIEW));
   const pendN = (B.reqs || []).filter(r => r.with === ME && r.status === 'pending').length;
-  const warn = load.ok === false ? `<div class="off" style="display:block">Offline: showing the last saved board.</div>` : '';
+  const warn = banner() + (!window.isSecureContext && !localStorage.getItem('sbTipHide') ? `<div class="bn" style="background:#22306A;color:var(--text);display:block"><b>Offline mode is not on yet on this phone.</b> Without it, the app can't open when the shop PC is off. <a href="#" style="color:var(--lime)" onclick="tipSheet();return false">How to turn it on (1 min)</a></div>` : '');
   const hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening';
   const head = `<div class="row" style="margin:6px 0 14px">${S.avatar(me, 46)}<div><div class="muted" style="font-size:13px">${hi}</div><div style="font-size:22px;font-weight:900">${esc(me.name)}</div></div><button class="btn3" style="margin-left:auto;padding:9px 12px" onclick="load();toast('Updated',false,900)">⟳</button></div>`;
   $('app').innerHTML = warn + head + (VIEW === 'today' ? today() : VIEW === 'week' ? week() : ask());
@@ -119,7 +175,7 @@ function today() {
   const d = S.today(), c = myCell(d), duty = S.onDuty(B, d, true);
   const others = duty.filter(x => x.staff.id !== ME).map(x => esc(x.staff.name) + ' (' + esc(S.t12s(x.cell.s)) + '–' + esc(S.t12s(x.cell.e)) + ')').join(' · ');
   let card;
-  if (c === undefined) card = `<div class="shift" style="background:#22306A"><div style="font-size:13px;font-weight:700">TODAY</div><div class="big" style="font-size:22px">Schedule not posted yet</div></div>`;
+  if (c === undefined) card = `<div class="shift" style="background:#22306A"><div style="font-size:13px;font-weight:700">TODAY</div><div class="big" style="font-size:22px">Schedule not posted yet</div><button class="btn3" style="margin-top:10px;padding:8px 12px" onclick="staleSheet('shift')">Tell the owner</button></div>`;
   else if (!c || c.kind === 'off') card = `<div class="shift" style="background:#22306A"><div class="b1"></div><div style="font-size:13px;font-weight:700;opacity:.85">TODAY · ${esc(S.nice(d).toUpperCase())}</div><div class="big">${c ? 'Day off 🌴' : 'No shift'}</div>${others ? `<div style="font-size:13px;margin-top:4px">On duty: ${others}</div>` : ''}</div>`;
   else card = `<div class="shift" style="background:${c.color};color:${S.textOn(c.color)}"><div class="b1"></div><div class="b2"></div><div style="font-size:13px;font-weight:700;opacity:.85">TODAY · ${esc(c.name.toUpperCase())} SHIFT</div><div class="big">${esc(S.range(c.s, c.e))}</div>${others ? `<div style="font-size:13px;margin-top:4px">With ${others}</div>` : ''}</div>`;
   const all = S.tasksFor(B, d, true);
@@ -171,7 +227,7 @@ function undo(id) { closeSheet(); sendOp({ t: 'status', task: id, date: S.today(
 function week() {
   const mon = S.addDays(S.monday(S.today()), WEEKOFF * 7), dates = S.weekDates(mon), pub = (B.pub || {})[mon];
   let body;
-  if (!pub) body = `<div class="card muted">The schedule for this week isn't posted yet.</div>`;
+  if (!pub) body = `<div class="card"><div class="muted">The schedule for this week isn't posted yet.</div><button class="btn3" style="margin-top:10px" onclick="staleSheet('shift')">Tell the owner</button></div>`;
   else {
     const hrs = S.weekHours(B, mon, true)[ME] || 0;
     body = dates.map(d => {
@@ -181,7 +237,7 @@ function week() {
         <div style="flex:1;font-weight:800;font-size:17px">${c ? esc(c.kind === 'off' ? 'Day off' : c.name) : 'No shift'}</div><div style="font-weight:700">${c && c.s ? esc(S.range(c.s, c.e)) : ''}</div></div>`;
     }).join('') + `<div class="muted" style="text-align:right;margin-top:4px">${+hrs.toFixed(1)} hours this week</div>` + team(mon, pub);
   }
-  return `<div class="row" style="justify-content:space-between;margin-bottom:12px"><button class="btn3" onclick="WEEKOFF--;render()" ${WEEKOFF <= -1 ? 'disabled style="opacity:.4"' : ''}>◀</button><div style="font-weight:900;text-align:center">${WEEKOFF === 0 ? 'This week' : WEEKOFF === 1 ? 'Next week' : WEEKOFF === -1 ? 'Last week' : ''}<div class="muted" style="font-size:13px;font-weight:600">${esc(S.weekLabel(mon))}</div></div><button class="btn3" onclick="WEEKOFF++;render()" ${WEEKOFF >= 2 ? 'disabled style="opacity:.4"' : ''}>▶</button></div>` + body;
+  return `<div class="row" style="justify-content:space-between;margin-bottom:12px"><button class="btn3" onclick="WEEKOFF--;render()" ${WEEKOFF <= -1 ? 'disabled style="opacity:.4"' : ''}>◀</button><div style="font-weight:900;text-align:center">${WEEKOFF === 0 ? 'This week' : WEEKOFF === 1 ? 'Next week' : WEEKOFF === -1 ? 'Last week' : ''}<div class="muted" style="font-size:13px;font-weight:600">${esc(S.weekLabel(mon))}</div></div><button class="btn3" onclick="WEEKOFF++;render()" ${WEEKOFF >= 2 ? 'disabled style="opacity:.4"' : ''}>▶</button></div>` + (pub ? `<div class="muted" style="font-size:12px;margin:-4px 0 10px;text-align:center">Posted by the owner ${esc(S.ago(pub.at))}</div>` : '') + body;
 }
 function team(mon, pub) {
   const st = S.activeStaff(B), dates = S.weekDates(mon);
@@ -227,8 +283,12 @@ function sendReq() {
 }
 function cancelReq(id) { sendOp({ t: 'cancelReq', id }); }
 
+if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('/sw.js').catch(() => { });
+if (B === null && BASE) { rebuild(); load.ok = undefined; }
+if (B) render();
 load(); setInterval(() => { if (!$('sheet').classList.contains('on') && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))) load(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+window.addEventListener('online', () => load());
 // re-render after the ask form so the hint shows
 const _r = render; render = function () { _r(); if (VIEW === 'ask' && $('aDate')) { kind(KIND); } };
 </script>

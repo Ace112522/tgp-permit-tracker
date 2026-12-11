@@ -50,6 +50,13 @@ function Get-Keys {
 }
 function Save-Keys($h) { $lines = @(); foreach ($k in $h.Keys) { $lines += "$k`t$($h[$k])" }; [IO.File]::WriteAllText($keyFile, ($lines -join "`r`n"), $utf8) }
 
+# When each phone last got the board (shown in Staff & settings).
+$seenFile = Join-Path $dataDir 'phone-seen.txt'
+$script:seen = @{}
+if (Test-Path -LiteralPath $seenFile) { foreach ($ln in [IO.File]::ReadAllLines($seenFile)) { $p = $ln.Split("`t"); if ($p.Length -eq 2) { $script:seen[$p[0]] = $p[1] } } }
+$script:seenSaved = [DateTime]::MinValue
+function Save-Seen { if (((Get-Date) - $script:seenSaved).TotalSeconds -ge 30) { $script:seenSaved = Get-Date; try { [IO.File]::WriteAllText($seenFile, (($script:seen.Keys | ForEach-Object { "$_`t$($script:seen[$_])" }) -join "`r`n"), $utf8) } catch { } } }
+
 function Get-LanIp {
   try {
     $cfg = Get-NetIPConfiguration -ErrorAction Stop | Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } | Select-Object -First 1
@@ -143,12 +150,13 @@ function Handle-Client($client, [bool]$isLan) {
       if ($path -eq '/api/state' -and $method -eq 'GET') {
         $b = 'null'; if (Test-Path -LiteralPath $boardFile) { $b = [IO.File]::ReadAllText($boardFile, $utf8) }
         $ops = (Read-OpLines) -join ','
+        $script:seen[$me] = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ'); Save-Seen
         Send-Text $ns 200 ('{"ok":true,"me":"' + $me + '","now":"' + (Get-Date).ToString('yyyy-MM-ddTHH:mm:ss') + '","board":' + $b + ',"ops":[' + $ops + ']}') $null; return
       }
       if ($path -eq '/api/op' -and $canWrite) {
         $txt = $utf8.GetString($body).Replace("`r", ' ').Replace("`n", ' ').Trim()
         $ok = $false
-        if ($txt.StartsWith('{') -and $txt.EndsWith('}')) { try { $o = $txt | ConvertFrom-Json; $ok = ($o -is [psobject]) -and ([string]$o.t -match '^(status|req|cancelReq)$') } catch { $ok = $false } }
+        if ($txt.StartsWith('{') -and $txt.EndsWith('}')) { try { $o = $txt | ConvertFrom-Json; $ok = ($o -is [psobject]) -and ([string]$o.t -match '^(status|req|cancelReq|stale)$') } catch { $ok = $false } }
         if (-not $ok) { Send-Json $ns 400 @{ ok = $false; error = 'Bad data' }; return }
         $txt = ($o | ConvertTo-Json -Compress -Depth 3).Replace("`r", ' ').Replace("`n", ' ')   # written fresh, so the line is always valid
         $seq = 0; if (Test-Path -LiteralPath $seqFile) { [void][int]::TryParse(([IO.File]::ReadAllText($seqFile)).Trim(), [ref]$seq) }
@@ -163,7 +171,7 @@ function Handle-Client($client, [bool]$isLan) {
     if ($method -ne 'GET' -and $method -ne 'HEAD') { Send-Json $ns 405 @{ ok = $false }; return }
     # Phones get the phone page and its files only.
     if ($path -eq '/' -or $path -eq '') { $path = '/phone.html' }
-    if (@('/phone.html', '/core.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.png') -notcontains $path) {
+    if (@('/phone.html', '/core.js', '/sw.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png', '/icons/icon.png') -notcontains $path) {
       Send-Resp $ns 404 'text/plain; charset=utf-8' ($utf8.GetBytes('Not found')) $null ($method -eq 'HEAD'); return
     }
   } else {
@@ -197,7 +205,8 @@ function Handle-Client($client, [bool]$isLan) {
     }
     if ($path -eq '/api/keys' -and $method -eq 'GET') {
       $h = Get-Keys; $o = @{}; foreach ($k in $h.Keys) { $o[$k] = $h[$k] }
-      Send-Json $ns 200 @{ ok = $true; keys = $o }; return
+      $sn = @{}; foreach ($k in $script:seen.Keys) { $sn[$k] = $script:seen[$k] }
+      Send-Json $ns 200 @{ ok = $true; keys = $o; seen = $sn }; return
     }
     if ($path -eq '/api/newkey') {
       if (-not $canWrite) { Send-Json $ns 403 @{ ok = $false }; return }
