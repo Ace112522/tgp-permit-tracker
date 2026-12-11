@@ -68,7 +68,7 @@
     if (v === 'OFF') return { kind: 'off', name: 'Off', s: '', e: '', color: '#1F2A5C' };
     if (typeof v === 'object' && C.validTime(v.s) && C.validTime(v.e)) return { kind: 'custom', name: 'Custom', s: v.s, e: v.e, color: '#FFB84D' };
     const t = C.typeById(b, v);
-    if (t) return { kind: 'shift', id: t.id, name: t.name, s: t.s, e: t.e, color: t.color };
+    if (t) return { kind: 'shift', id: t.id, name: t.name, s: t.s, e: t.e, color: t.color, oncall: !!t.oncall };
     return { kind: 'unknown', name: '?', s: '', e: '', color: '#3D4A85' };
   };
   C.hours = c => { if (!c || !c.s || !c.e) return 0; let a = C.mins(c.s), z = C.mins(c.e); if (z <= a) z += 1440; return (z - a) / 60; };
@@ -80,10 +80,19 @@
   C.onDuty = function (b, date, published) {
     const day = C.schedDay(b, date, published) || {};
     const out = [];
-    for (const s of C.activeStaff(b)) { const c = C.cell(b, day[s.id]); if (c && c.kind !== 'off' && c.s) out.push({ staff: s, cell: c }); }
+    for (const s of C.activeStaff(b)) { const c = C.cell(b, day[s.id]); if (c && c.kind !== 'off' && c.s && !c.oncall) out.push({ staff: s, cell: c }); }
     out.sort((x, y) => C.mins(x.cell.s) - C.mins(y.cell.s));
     return out;
   };
+  // Back-up / on-call people (not in the shop unless called in).
+  C.onCall = function (b, date, published) {
+    const day = C.schedDay(b, date, published) || {};
+    const out = [];
+    for (const s of C.activeStaff(b)) { const c = C.cell(b, day[s.id]); if (c && c.oncall) out.push({ staff: s, cell: c }); }
+    return out;
+  };
+  C.canTake = (t, sid) => !t || !t.oncall || !(t.allow || []).length || t.allow.indexOf(sid) >= 0;
+  C.REASONS = { line: 'Long line', counsel: 'Patient needs pharmacist counselling', refund: 'Return / refund dispute', other: 'Other' };
 
   C.dutyOn = function (d, date) {
     if (!d) return false;
@@ -106,7 +115,7 @@
   // Who a task is for, on that date: list of staff.
   C.whoStaff = function (b, who, date, published) {
     if (!who || who === 'any') return [];
-    if (who.indexOf('shift:') === 0) { const id = who.slice(6); return C.onDuty(b, date, published).filter(x => x.cell.kind === 'shift' && x.cell.id === id).map(x => x.staff); }
+    if (who.indexOf('shift:') === 0) { const id = who.slice(6); return C.onDuty(b, date, published).concat(C.onCall(b, date, published)).filter(x => x.cell.kind === 'shift' && x.cell.id === id).map(x => x.staff); }
     const s = C.staffById(b, who); return s ? [s] : [];
   };
   C.whoText = function (b, who) {
@@ -163,6 +172,17 @@
         if (typeof op.id !== 'string' || op.id.length > 40 || b.alerts.some(a => a.id === op.id)) continue;
         b.alerts.push({ id: op.id, by, at: o.at, kind: ['shift', 'tasks', 'other'].indexOf(op.kind) >= 0 ? op.kind : 'other', note: String(op.note || '').slice(0, 200), seen: false });
         if (b.alerts.length > 40) b.alerts.splice(0, b.alerts.length - 40);
+      } else if (op.t === 'callin') {
+        b.callins = b.callins || [];
+        if (typeof op.id !== 'string' || op.id.length > 40 || b.callins.some(c => c.id === op.id)) continue;
+        const need = op.need === 'any' || C.staffById(b, op.need) ? op.need : 'any';
+        b.callins.push({ id: op.id, by, at: o.at, need, reason: C.REASONS[op.reason] ? op.reason : 'other', note: String(op.note || '').slice(0, 200), status: 'open' });
+        if (b.callins.length > 60) b.callins.splice(0, b.callins.length - 60);
+      } else if (op.t === 'callinResp') {
+        const c = (b.callins || []).find(x => x.id === op.id); if (!c) continue;
+        if (op.s === 'coming' && c.status === 'open') { c.status = 'coming'; c.respBy = by; c.respAt = o.at; }
+        else if (op.s === 'done' && c.status !== 'done') { c.status = 'done'; c.doneBy = by; c.doneAt = o.at; }
+        else if (op.s === 'cancel' && c.by === by && c.status === 'open') { c.status = 'done'; c.doneBy = by; c.doneAt = o.at; c.cancelled = true; }
       } else if (op.t === 'cancelReq') {
         const i = b.reqs.findIndex(r => r.id === op.id && r.from === by && r.status === 'pending');
         if (i >= 0) b.reqs.splice(i, 1);
@@ -175,7 +195,13 @@
   C.weekHours = function (b, mon, published) {
     const h = {};
     for (const s of b.staff || []) h[s.id] = 0;
-    for (const d of C.weekDates(mon)) { const day = C.schedDay(b, d, published) || {}; for (const s of b.staff || []) h[s.id] += C.hours(C.cell(b, day[s.id])); }
+    for (const d of C.weekDates(mon)) { const day = C.schedDay(b, d, published) || {}; for (const s of b.staff || []) { const c = C.cell(b, day[s.id]); if (c && !c.oncall) h[s.id] += C.hours(c); } }
+    return h;
+  };
+  C.weekOncall = function (b, mon, published) {
+    const h = {};
+    for (const s of b.staff || []) h[s.id] = 0;
+    for (const d of C.weekDates(mon)) { const day = C.schedDay(b, d, published) || {}; for (const s of b.staff || []) { const c = C.cell(b, day[s.id]); if (c && c.oncall) h[s.id] += C.hours(c); } }
     return h;
   };
   C.weekChangedSincePub = function (b, mon) {

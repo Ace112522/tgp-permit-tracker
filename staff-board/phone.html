@@ -177,18 +177,26 @@ function today() {
   let card;
   if (c === undefined) card = `<div class="shift" style="background:#22306A"><div style="font-size:13px;font-weight:700">TODAY</div><div class="big" style="font-size:22px">Schedule not posted yet</div><button class="btn3" style="margin-top:10px;padding:8px 12px" onclick="staleSheet('shift')">Tell the owner</button></div>`;
   else if (!c || c.kind === 'off') card = `<div class="shift" style="background:#22306A"><div class="b1"></div><div style="font-size:13px;font-weight:700;opacity:.85">TODAY · ${esc(S.nice(d).toUpperCase())}</div><div class="big">${c ? 'Day off 🌴' : 'No shift'}</div>${others ? `<div style="font-size:13px;margin-top:4px">On duty: ${others}</div>` : ''}</div>`;
+  else if (c.oncall) card = `<div class="shift" style="background:${c.color};color:${S.textOn(c.color)};background-image:repeating-linear-gradient(135deg,rgba(12,18,48,.18) 0 10px,transparent 10px 20px)"><div class="b1"></div><div style="font-size:13px;font-weight:700;opacity:.85">TODAY · 📞 ON CALL (${esc(c.name.toUpperCase())})</div><div class="big">${esc(S.range(c.s, c.e))}</div>${others ? `<div style="font-size:13px;margin-top:4px">In the shop: ${others}</div>` : ''}</div>`;
   else card = `<div class="shift" style="background:${c.color};color:${S.textOn(c.color)}"><div class="b1"></div><div class="b2"></div><div style="font-size:13px;font-weight:700;opacity:.85">TODAY · ${esc(c.name.toUpperCase())} SHIFT</div><div class="big">${esc(S.range(c.s, c.e))}</div>${others ? `<div style="font-size:13px;margin-top:4px">With ${others}</div>` : ''}</div>`;
   const all = S.tasksFor(B, d, true);
-  const mine = all.filter(t => t.staff.some(s => s.id === ME) || (t.who === 'any' && c && c.kind !== 'off') || (t.s !== 'todo' && t.by === ME));
+  const mine = all.filter(t => t.staff.some(s => s.id === ME) || (t.who === 'any' && c && c.kind !== 'off' && !c.oncall) || (t.s !== 'todo' && t.by === ME));
   const list = MINE ? mine : all;
   const open = list.filter(t => t.s !== 'done'), done = list.filter(t => t.s === 'done');
   const pct = list.length ? Math.round(done.length / list.length * 100) : 0;
-  return card + `
+  return card + oncallCard(d, c) + `
   <div class="seg"><button class="${MINE ? 'on' : ''}" onclick="MINE=true;render()">Mine (${mine.filter(t => t.s !== 'done').length})</button><button class="${MINE ? '' : 'on'}" onclick="MINE=false;render()">Everyone (${all.filter(t => t.s !== 'done').length})</button></div>
   <div class="h">${MINE ? 'My tasks' : 'All tasks today'} <span class="muted" style="margin-left:auto;font-size:13px;text-transform:none">${done.length} of ${list.length} done</span></div>
   <div class="prog"><i style="width:${pct}%"></i></div>
   ${open.map(taskCard).join('') || `<div class="card muted">${list.length ? 'All done. Great work! 🎉' : 'No tasks.'}</div>`}
   ${done.length ? `<div class="h" style="color:var(--muted)">Done</div>` + done.map(t => `<div class="row" style="margin-bottom:10px;opacity:.75" onclick="taskSheet('${esc(t.id)}')"><div class="tick">✓</div><div style="flex:1"><div style="text-decoration:line-through">${esc(t.title)}</div>${t.tempv != null ? `<div class="muted" style="font-size:12px">🌡 ${esc(t.tempv)}°C</div>` : ''}</div><span class="muted" style="font-size:12px">${esc(nameOf(t.by))} ${esc(S.clock(t.at))}</span></div>`).join('') : ''}`;
+}
+// ---- Back-up / on call ----
+function oncallCard(d, c) {
+  if (c && c.oncall) return '';
+  const L = S.onCall(B, d, true); if (!L.length) return '';
+  return `<div class="card" style="margin-top:12px;box-shadow:inset 0 0 0 2px #7BE0C3"><div style="font-size:12px;font-weight:800;color:#7BE0C3;margin-bottom:8px">📞 ON CALL TODAY (back-up, not in the shop)</div>
+    ${L.map(x => `<div class="row" style="margin-bottom:8px">${S.avatar(x.staff, 34)}<div style="flex:1"><b>${esc(x.staff.name)}</b>${x.staff.role ? ` <span class="muted" style="font-size:13px">${esc(x.staff.role)}</span>` : ''}<div class="muted" style="font-size:12px">${esc(S.range(x.cell.s, x.cell.e))}</div></div></div>`).join('')}</div>`;
 }
 function nameOf(id) { if (id === ME) return 'You'; if (id === 'owner') return 'Owner'; const s = S.staffById(B, id); return s ? s.name : ''; }
 function taskCard(t) {

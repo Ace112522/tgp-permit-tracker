@@ -54,6 +54,7 @@ main{flex:1;overflow:auto;padding:18px 22px}
 .gcell b{font-size:15px}.gcell small{font-size:11px;opacity:.85}
 .gday{text-align:center;font-weight:800;font-size:14px;padding:6px;border-radius:10px;color:var(--soft)}
 .gday.today{background:var(--lime);color:#0C1230}
+.oc{background-image:repeating-linear-gradient(135deg,rgba(12,18,48,.28) 0 8px,transparent 8px 16px)!important}
 .empty{background:transparent;border:2px dashed #2A3670;color:var(--muted)}
 .menu{position:fixed;background:#1B2556;border-radius:14px;padding:8px;box-shadow:0 12px 40px rgba(0,0,0,.5);z-index:50;min-width:220px}
 .menu button{display:flex;width:100%;align-items:center;gap:10px;background:none;color:var(--text);padding:8px 10px;border-radius:9px;text-align:left}
@@ -173,6 +174,7 @@ function renderTasks() {
     <button class="btn3 sm" onclick="fridgeModal()">🌡 Fridge log${fr ? ': ' + esc(fr.temp) + '°C ' + esc(S.short(fr.date)) + ' ' + esc(S.clock(fr.at)) : ''}</button>
   </div>
   <div class="bar" style="margin-top:14px"><b style="font-size:13px;letter-spacing:.04em">ON DUTY ${VDATE === S.today() ? 'TODAY' : ''}</b>
+    ${S.onCall(B, VDATE, false).map(x => `<span class="pill" style="box-shadow:inset 0 0 0 2px #7BE0C3">${S.avatar(x.staff, 28)}<b>📞 ${esc(x.staff.name)}</b><span class="muted">on call ${esc(S.t12s(x.cell.s))}–${esc(S.t12s(x.cell.e))}</span></span>`).join('')}
     ${duty.length ? duty.map(x => `<span class="pill">${S.avatar(x.staff, 28)}<b>${esc(x.staff.name)}</b><span class="muted">${esc(S.t12s(x.cell.s))}–${esc(S.t12s(x.cell.e))}</span></span>`).join('') : `<span class="muted">${B.staff.length ? 'Nobody is scheduled. Set shifts in the Shifts tab.' : 'Add your staff first in Staff & settings.'}</span>`}
   </div>
   <div class="cols">
@@ -304,13 +306,13 @@ function renderShifts() {
     for (const d of dates) {
       const c = S.cell(B, ((B.sched || {})[d] || {})[s.id]);
       if (!c) g += `<div class="gcell empty" onclick="cellMenu(event,'${s.id}','${d}')"><b>+</b><small>not set</small></div>`;
-      else { const fg = c.kind === 'off' ? '#6E79AE' : S.textOn(c.color); g += `<div class="gcell" style="background:${c.color};color:${fg}" onclick="cellMenu(event,'${s.id}','${d}')"><b>${esc(c.name)}</b><small>${c.s ? esc(S.range(c.s, c.e)) : 'Day off'}</small></div>`; }
+      else { const fg = c.kind === 'off' ? '#6E79AE' : S.textOn(c.color); g += `<div class="gcell ${c.oncall ? 'oc' : ''}" style="background:${c.color};color:${fg}" onclick="cellMenu(event,'${s.id}','${d}')"><b>${c.oncall ? '📞 ' : ''}${esc(c.name)}</b><small>${c.s ? esc(S.range(c.s, c.e)) : 'Day off'}</small></div>`; }
     }
   }
   g += '</div>';
   if (!staff.length) g = `<div class="banner"><b style="font-size:16px">Add your staff first.</b><button class="btn" onclick="tab('settings')">Go to Staff &amp; settings</button></div>`;
-  const legend = B.shiftTypes.map(t => `<span class="row" style="display:inline-flex;margin-right:16px;gap:6px;font-size:13px"><i class="sw" style="background:${t.color}"></i>${esc(t.name)} ${esc(S.range(t.s, t.e))}</span>`).join('') + `<span class="row" style="display:inline-flex;margin-right:16px;gap:6px;font-size:13px"><i class="sw" style="background:#FFB84D"></i>Custom hours</span><span class="row" style="display:inline-flex;gap:6px;font-size:13px"><i class="sw" style="background:#1F2A5C"></i>Day off</span>`;
-  const hrs = S.weekHours(B, mon, false), maxH = Math.max(48, ...Object.values(hrs));
+  const legend = B.shiftTypes.map(t => `<span class="row" style="display:inline-flex;margin-right:16px;gap:6px;font-size:13px"><i class="sw ${t.oncall ? 'oc' : ''}" style="background:${t.color}"></i>${t.oncall ? '📞 ' : ''}${esc(t.name)} ${esc(S.range(t.s, t.e))}${t.oncall ? ' (on call)' : ''}</span>`).join('') + `<span class="row" style="display:inline-flex;margin-right:16px;gap:6px;font-size:13px"><i class="sw" style="background:#FFB84D"></i>Custom hours</span><span class="row" style="display:inline-flex;gap:6px;font-size:13px"><i class="sw" style="background:#1F2A5C"></i>Day off</span>`;
+  const och = S.weekOncall(B, mon, false), hrs = S.weekHours(B, mon, false), maxH = Math.max(48, ...Object.values(hrs));
   const reqs = (B.reqs || []).slice().sort((a, b) => (a.status === 'pending' ? 0 : 1) - (b.status === 'pending' ? 0 : 1) || (b.at || '').localeCompare(a.at || ''));
   const status = !hasAny ? '<span class="muted">No shifts this week yet.</span>' : pub ? (changed ? `<span class="warn">Changes not on phones yet: click Publish week</span>` : `<span class="muted">✓ On phones since ${esc(S.short(pub.at.slice(0, 10)))} ${esc(S.clock(pub.at))}</span>`) : `<span class="warn">Not published: phones don't see this week yet</span>`;
   $('main').innerHTML = `
@@ -327,7 +329,7 @@ function renderShifts() {
     <div class="card" style="flex:1"><div class="h">🗓 Who works when <span class="muted" style="font-weight:600;font-size:12px;margin-left:auto;text-transform:none">click a box to change it</span></div>${g}<div style="margin-top:14px">${legend}</div></div>
     <div style="width:340px;display:flex;flex-direction:column;gap:16px">
       <div class="card"><div class="h">🔁 Swap &amp; day-off requests</div>${reqs.length ? reqs.slice(0, 8).map(reqHtml).join('') : '<div class="muted">No requests. Staff ask from their phones.</div>'}</div>
-      <div class="card"><div class="h">Hours this week</div>${staff.map(s => `<div class="row" style="margin-bottom:10px">${S.avatar(s, 26)}<div class="hbar"><i style="width:${Math.round(hrs[s.id] / maxH * 100)}%;background:${s.color}"></i></div><span style="width:44px;text-align:right;font-weight:700">${+hrs[s.id].toFixed(1)}h</span></div>`).join('') || '<div class="muted">—</div>'}</div>
+      <div class="card"><div class="h">Hours this week</div>${staff.map(s => `<div class="row" style="margin-bottom:10px">${S.avatar(s, 26)}<div class="hbar"><i style="width:${Math.round(hrs[s.id] / maxH * 100)}%;background:${s.color}"></i></div><span style="width:44px;text-align:right;font-weight:700">${+hrs[s.id].toFixed(1)}h</span></div>${och[s.id] ? `<div class="muted" style="font-size:12px;margin:-6px 0 10px 36px">+ ${+och[s.id].toFixed(1)}h on call (not counted)</div>` : ''}`).join('') || '<div class="muted">—</div>'}</div>
     </div>
   </div>`;
 }
@@ -363,7 +365,7 @@ function cellMenu(ev, sid, d) {
   const cur = ((B.sched || {})[d] || {})[sid], s = S.staffById(B, sid);
   const m = document.createElement('div'); m.className = 'menu';
   m.innerHTML = `<div style="padding:6px 10px 8px;font-weight:800">${esc(s.name)} · ${esc(S.nice(d))}</div>` +
-    B.shiftTypes.map(t => `<button onclick="pickCell('${sid}','${d}','${esc(t.id)}')"><i class="sw" style="background:${t.color}"></i>${esc(t.name)} <span class="muted" style="margin-left:auto">${esc(S.range(t.s, t.e))}</span>${cur === t.id ? ' ✓' : ''}</button>`).join('') +
+    B.shiftTypes.filter(t => S.canTake(t, sid)).map(t => `<button onclick="pickCell('${sid}','${d}','${esc(t.id)}')"><i class="sw ${t.oncall ? 'oc' : ''}" style="background:${t.color}"></i>${t.oncall ? '📞 ' : ''}${esc(t.name)} <span class="muted" style="margin-left:auto">${esc(S.range(t.s, t.e))}</span>${cur === t.id ? ' ✓' : ''}</button>`).join('') +
     `<button onclick="pickCell('${sid}','${d}','OFF')"><i class="sw" style="background:#1F2A5C;border:1px solid #3D4A85"></i>Day off${cur === 'OFF' ? ' ✓' : ''}</button>
      <div style="padding:8px 10px;border-top:1px solid var(--line);margin-top:4px"><div style="font-size:12px;font-weight:800;color:var(--soft);margin-bottom:6px">CUSTOM HOURS (this day only)</div>
      <div class="row" style="gap:6px"><input type="time" id="cuS" value="${cur && cur.s ? cur.s : '08:00'}" style="padding:5px"> – <input type="time" id="cuE" value="${cur && cur.e ? cur.e : '13:00'}" style="padding:5px"><button class="btn sm" onclick="pickCustom('${sid}','${d}')">Set</button></div></div>
@@ -431,9 +433,10 @@ async function makePic() {
       const x = pad + labelW + gap + i * (cw + gap);
       const c2 = S.cell(B, ((B.sched || {})[d] || {})[s.id]);
       g.fillStyle = c2 ? c2.color : '#141B40'; rr(g, x, y, cw, rowH, 16); g.fill();
+      if (c2 && c2.oncall) { g.save(); rr(g, x, y, cw, rowH, 16); g.clip(); g.strokeStyle = 'rgba(12,18,48,.25)'; g.lineWidth = 10; for (let k = -rowH; k < cw + rowH; k += 26) { g.beginPath(); g.moveTo(x + k, y + rowH); g.lineTo(x + k + rowH, y); g.stroke(); } g.restore(); }
       const fg = !c2 ? '#4A5690' : c2.kind === 'off' ? '#6E79AE' : S.textOn(c2.color);
       g.fillStyle = fg;
-      const t1 = c2 ? c2.name : '—', t2 = c2 ? (c2.s ? S.range(c2.s, c2.e) : '') : '';
+      const t1 = c2 ? (c2.oncall ? '📞 ' + c2.name : c2.name) : '—', t2 = c2 ? (c2.s ? S.range(c2.s, c2.e) : '') : '';
       fitText(g, t1, cw - 20, 34, 900); g.fillText(t1, x + cw / 2, y + rowH / 2 + (t2 ? -2 : 12));
       if (t2) { fitText(g, t2, cw - 16, 24, 700); g.fillText(t2, x + cw / 2, y + rowH / 2 + 34); }
     });
@@ -467,9 +470,10 @@ function renderSettings() {
   $('main').innerHTML = `
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start">
    <div class="card"><div class="h">👥 Staff <span class="muted" style="margin-left:auto;font-weight:600;text-transform:none;font-size:12px">${wifi}</span></div>
-    <table><tr><th>Colour</th><th>Name</th><th>Phone link</th><th>Phone last updated</th><th>Works here</th></tr>
+    <table><tr><th>Colour</th><th>Name</th><th>Role</th><th>Phone link</th><th>Phone last updated</th><th>Works here</th></tr>
     ${B.staff.map(s => `<tr><td><button class="sw" style="width:28px;height:28px;border-radius:50%;background:${s.color}" onclick="nextColor('${s.id}')" title="Change colour"></button></td>
       <td><input value="${esc(s.name)}" maxlength="24" onchange="renameStaff('${s.id}',this.value)" style="width:100%"></td>
+      <td><input value="${esc(s.role || '')}" maxlength="30" placeholder="e.g. Pharmacist" onchange="staffField('${s.id}','role',this.value)" style="width:130px"></td>
       <td>${KEYS[s.id] ? `<button class="btn2 sm" onclick="qrModal('${s.id}')">Show QR</button>` : `<button class="btn3 sm" onclick="newKey('${s.id}',true)">Make link</button>`}</td>
       <td class="muted" style="font-size:13px">${SEEN[s.id] ? esc(S.ago(SEEN[s.id])) : 'never'}</td>
       <td><input type="checkbox" ${s.on !== false ? 'checked' : ''} onchange="toggleStaff('${s.id}',this.checked)" style="width:20px;height:20px"></td></tr>`).join('')}
@@ -478,15 +482,16 @@ function renderSettings() {
     <p class="muted" style="font-size:12px;margin-top:10px">Untick "Works here" for someone who left: their past records stay, their phone link stops working.</p>
    </div>
    <div class="card"><div class="h">⏰ Shift types &amp; hours</div>
-    <table><tr><th>Colour</th><th>Name</th><th>Start</th><th>End</th><th>Hours</th><th></th></tr>
+    <table><tr><th>Colour</th><th>Name</th><th>Start</th><th>End</th><th>Hours</th><th title="Back-up: not in the shop unless called in">On call</th><th></th></tr>
     ${B.shiftTypes.map(t => `<tr><td><button class="sw" style="width:28px;height:28px;background:${t.color}" onclick="nextTypeColor('${t.id}')"></button></td>
       <td><input value="${esc(t.name)}" maxlength="18" onchange="editType('${t.id}','name',this.value)" style="width:120px"></td>
       <td><input type="time" value="${t.s}" onchange="editType('${t.id}','s',this.value)"></td>
       <td><input type="time" value="${t.e}" onchange="editType('${t.id}','e',this.value)"></td>
-      <td>${S.hours(t)}h</td><td><button class="btnx" onclick="delType('${t.id}')">✕</button></td></tr>`).join('')}
+      <td>${S.hours(t)}h</td><td><input type="checkbox" ${t.oncall ? 'checked' : ''} onchange="editType('${t.id}','oncall',this.checked)" style="width:20px;height:20px"></td><td><button class="btnx" onclick="delType('${t.id}')">✕</button></td></tr>
+      ${t.oncall ? `<tr><td></td><td colspan="6" style="padding-top:0"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="muted" style="font-size:12px">Only these people can take it:</span>${S.activeStaff(B).map(s => `<button class="chip ${(t.allow || []).indexOf(s.id) >= 0 ? 'on' : ''}" onclick="toggleAllow('${t.id}','${s.id}')">${esc(s.name)}</button>`).join('')}${(t.allow || []).length ? '' : '<span class="muted" style="font-size:12px">(nobody picked = anyone)</span>'}</div></td></tr>` : ''}`).join('')}
     </table>
     <div class="row" style="margin-top:12px"><button class="btn3" onclick="addType()">+ Add shift type</button></div>
-    <p class="muted" style="font-size:12px;margin-top:10px">Changing hours here changes every day that uses this shift. For one day only, click that box in the Shifts tab and use Custom hours.</p>
+    <p class="muted" style="font-size:12px;margin-top:10px">📞 On call = back-up (e.g. owner/manager at home): shown striped, not in "On duty", not counted in hours; staff phones show who is on call. Changing hours here changes every day that uses this shift. For one day only, click that box in the Shifts tab and use Custom hours.</p>
    </div>
    <div class="card" style="grid-column:1 / span 2"><div class="h">🔁 Repeating duties <span class="muted" style="margin-left:auto;font-weight:600;text-transform:none;font-size:12px">These appear on the Tasks board by themselves on the right days.</span></div>
     <table><tr><th>Duty</th><th>Kind</th><th>By</th><th>Who</th><th>Repeats</th><th>On</th><th></th></tr>
@@ -504,10 +509,12 @@ function addStaff() {
   B.staff.push(s); commit(n + ' added ✓'); newKey(s.id, false);
 }
 function renameStaff(id, v) { const s = S.staffById(B, id); v = v.trim(); if (s && v) { s.name = v.slice(0, 24); commit('Saved ✓'); } }
+function staffField(id, k, v) { const s = S.staffById(B, id); v = v.trim(); if (k === 'phone') v = v.replace(/[^0-9+ ]/g, ''); s[k] = v.slice(0, 30); commit('Saved ✓'); }
 function nextColor(id) { const s = S.staffById(B, id); s.color = S.COLORS[(S.COLORS.indexOf(s.color) + 1) % S.COLORS.length]; commit(); }
 async function toggleStaff(id, on) { const s = S.staffById(B, id); s.on = on; commit(on ? s.name + ' is back on the board' : s.name + ' hidden; phone link turned off'); if (!on) await newKey(id, false, true); }
 function nextTypeColor(id) { const t = S.typeById(B, id); const pal = ['#3D7BFF', '#4CC9F0', '#B48CFF', '#7BE0C3', '#FF8A5C', '#9FB4FF', '#FF5C8A']; t.color = pal[(pal.indexOf(t.color) + 1) % pal.length]; commit(); }
-function editType(id, k, v) { const t = S.typeById(B, id); if (k !== 'name' && !S.validTime(v)) return; if (k === 'name') { v = v.trim(); if (!v) return; } t[k] = v; commit('Saved ✓ Every day with ' + t.name + ' now uses these hours.'); }
+function toggleAllow(tid, sid) { const t = S.typeById(B, tid); t.allow = t.allow || []; const i = t.allow.indexOf(sid); if (i >= 0) t.allow.splice(i, 1); else t.allow.push(sid); commit(); }
+function editType(id, k, v) { const t = S.typeById(B, id); if (k === 'oncall') { t.oncall = v; commit(v ? t.name + ' is now an on-call (back-up) shift: not counted in hours or "on duty".' : 'Saved ✓'); return; } if (k !== 'name' && !S.validTime(v)) return; if (k === 'name') { v = v.trim(); if (!v) return; } t[k] = v; commit('Saved ✓ Every day with ' + t.name + ' now uses these hours.'); }
 function addType() { B.shiftTypes.push({ id: 't' + Date.now().toString(36).slice(-5), name: 'New shift', s: '08:00', e: '17:00', color: '#7BE0C3' }); commit(); }
 function delType(id) {
   let used = 0; for (const d in B.sched) for (const k in B.sched[d]) if (B.sched[d][k] === id) used++;
