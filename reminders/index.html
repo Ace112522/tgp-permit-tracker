@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>TGP Reminders</title>
+<meta name="theme-color" content="#111a33">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+:root{
+  --bg:#111a33; --bg2:#0b1226; --card:#1b2650; --card2:#243266; --line:#2e3d7a;
+  --ink:#f6f3ff; --mute:#9fabd9; --pink:#ff4f81; --amber:#ffb020; --sky:#5cd3ff; --lilac:#a99cff; --red:#ff3d5a; --green:#3ee08f;
+  --p1:#ff3d5a; --p2:#ffb020; --p3:#5cd3ff; --p4:#a99cff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+.hidden{display:none!important}
+#app{max-width:640px;margin:0 auto;min-height:100vh;padding-bottom:96px}
+
+/* header */
+header{position:relative;overflow:hidden;padding:18px 18px 16px;background:var(--bg2)}
+header .blob1{position:absolute;right:-40px;top:-50px;width:170px;height:170px;border-radius:50%;background:var(--pink)}
+header .blob2{position:absolute;right:70px;top:46px;width:54px;height:54px;border-radius:50%;background:var(--amber)}
+header .blob3{position:absolute;right:28px;top:86px;width:26px;height:26px;border-radius:50%;background:var(--sky)}
+header svg.bell{position:absolute;right:18px;top:6px;width:86px;height:86px}
+header h1{position:relative;margin:0;font-size:26px;font-weight:900;letter-spacing:-.5px}
+header .date{position:relative;color:var(--mute);font-weight:700;margin-top:2px}
+.sum{position:relative;padding-right:120px;display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;font-weight:800;font-size:14px;background:var(--card)}
+.chip b{font-size:17px}
+.chip.red{background:var(--red);color:#fff}.chip.amber{background:var(--amber);color:#2a1a00}.chip.sky{background:var(--sky);color:#06253a}.chip.ok{background:var(--green);color:#063a20}
+.warnbar{margin:12px 14px 0;padding:12px 14px;border-radius:16px;background:var(--amber);color:#2a1a00;font-weight:700;display:flex;gap:10px;align-items:center}
+.warnbar button{margin-left:auto;background:#2a1a00;color:var(--amber);padding:8px 12px;border-radius:12px;font-weight:900;white-space:nowrap}
+
+/* sections + cards */
+main{padding:6px 14px}
+.sec{margin-top:18px}
+.sec h2{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:.8px;font-weight:900}
+.sec h2 .dot{width:12px;height:12px;border-radius:50%}
+.sec h2 .n{margin-left:auto;color:var(--mute);font-size:13px}
+.card{display:flex;gap:12px;align-items:flex-start;background:var(--card);border-radius:18px;padding:12px 12px 12px 0;margin-bottom:9px;position:relative;overflow:hidden}
+.card .bar{width:7px;align-self:stretch;border-radius:0 6px 6px 0;flex:none}
+.card .tick{flex:none;width:32px;height:32px;border-radius:50%;border:3px solid var(--mute);margin-top:2px;display:grid;place-items:center}
+.card .tick.on{background:var(--green);border-color:var(--green)}
+.card .tick.on::after{content:"";width:9px;height:15px;border:solid #063a20;border-width:0 4px 4px 0;transform:rotate(45deg) translate(-1px,-2px)}
+.card .body{flex:1;min-width:0}
+.card .t{font-weight:800;font-size:17px;word-wrap:break-word}
+.card.done .t{text-decoration:line-through;color:var(--mute)}
+.card .meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.pill{font-size:12.5px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--card2);color:var(--ink)}
+.pill.p1{background:var(--p1);color:#fff}.pill.p2{background:var(--p2);color:#2a1a00}.pill.p3{background:var(--p3);color:#06253a}.pill.p4{background:var(--p4);color:#1b1150}
+.pill.over{background:transparent;color:var(--red);border:2px solid var(--red)}
+.pill.today{background:transparent;color:var(--amber);border:2px solid var(--amber)}
+.pill.now{background:transparent;color:var(--sky);border:2px solid var(--sky)}
+.card .note{color:var(--mute);font-size:14px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.thumbs{display:flex;gap:6px;margin-top:8px}
+.thumbs img{width:54px;height:54px;object-fit:cover;border-radius:10px;background:var(--card2)}
+.thumbs .more{width:54px;height:54px;border-radius:10px;background:var(--card2);display:grid;place-items:center;font-weight:900;color:var(--mute)}
+.rangebar{height:8px;border-radius:6px;background:var(--card2);margin-top:8px;position:relative;overflow:hidden}
+.rangebar i{position:absolute;left:0;top:0;bottom:0;background:var(--sky);border-radius:6px}
+.empty{text-align:center;padding:40px 20px;color:var(--mute)}
+.empty .big{font-size:22px;font-weight:900;color:var(--ink);margin:14px 0 6px}
+.filters{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px}
+.filters button{flex:none;padding:8px 14px;border-radius:999px;background:var(--card);font-weight:800;font-size:14px}
+.filters button.on{background:var(--ink);color:var(--bg)}
+
+/* timeline */
+.tl{overflow-x:auto;margin-top:14px;border-radius:18px;background:var(--card);padding:10px 0}
+.tl-in{position:relative}
+.tl-days{display:flex}
+.tl-day{flex:none;width:38px;text-align:center;font-size:11px;font-weight:800;color:var(--mute);padding-bottom:6px}
+.tl-day b{display:block;font-size:15px;color:var(--ink)}
+.tl-day.wk{color:var(--pink)}
+.tl-day.td b{background:var(--pink);color:#fff;border-radius:10px;width:28px;margin:0 auto}
+.tl-row{position:relative;height:50px;border-top:1px solid var(--line)}
+.tl-lbl{position:absolute;left:8px;top:4px;font-size:12.5px;font-weight:800;white-space:nowrap;z-index:2}
+.tl-bar{position:absolute;top:24px;height:18px;border-radius:9px}
+.tl-dia{position:absolute;top:22px;width:20px;height:20px;transform:rotate(45deg);border-radius:4px}
+.tl-today{position:absolute;top:0;bottom:0;width:38px;background:rgba(255,79,129,.12)}
+
+/* bottom nav + fab */
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg2);display:flex;justify-content:center;padding:6px 0 calc(6px + env(safe-area-inset-bottom));z-index:20}
+nav .in{display:flex;max-width:640px;width:100%}
+nav button{flex:1;padding:6px 0;font-size:12px;font-weight:800;color:var(--mute);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button svg{width:26px;height:26px}
+nav button.on{color:var(--ink)}
+nav button.on svg{color:var(--pink)}
+.fab{position:fixed;right:max(18px,calc(50% - 302px));bottom:calc(84px + env(safe-area-inset-bottom));width:66px;height:66px;border-radius:50%;background:var(--pink);color:#fff;font-size:40px;font-weight:300;display:grid;place-items:center;box-shadow:0 8px 0 #b8264f;z-index:21}
+.fab:active{transform:translateY(4px);box-shadow:0 4px 0 #b8264f}
+
+/* sheet (editor, inbox, settings dialogs) */
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:40;overflow-y:auto;padding-bottom:110px}
+.sheet .top{position:sticky;top:0;display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--bg2);z-index:3}
+.sheet .top h3{margin:0;font-size:19px;font-weight:900;flex:1}
+.x{width:42px;height:42px;border-radius:50%;background:var(--card);font-size:22px;font-weight:900}
+.form{max-width:640px;margin:0 auto;padding:6px 16px}
+.f{margin-top:16px}
+.f > label{display:block;font-size:13px;text-transform:uppercase;letter-spacing:.8px;font-weight:900;color:var(--mute);margin-bottom:7px}
+.in-t{width:100%;background:var(--card);border:3px solid transparent;border-radius:16px;padding:13px 14px;font-size:18px;font-weight:700;outline:none}
+.in-t:focus{border-color:var(--pink)}
+textarea.in-t{min-height:90px;font-size:16px;font-weight:500;resize:vertical}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1;min-width:70px;padding:12px 6px;border-radius:14px;background:var(--card);font-weight:900;font-size:15px;border:3px solid transparent}
+.seg button.on{border-color:var(--ink)}
+.seg.prio button[data-v="1"].on{background:var(--p1);color:#fff;border-color:var(--p1)}
+.seg.prio button[data-v="2"].on{background:var(--p2);color:#2a1a00;border-color:var(--p2)}
+.seg.prio button[data-v="3"].on{background:var(--p3);color:#06253a;border-color:var(--p3)}
+.seg.prio button[data-v="4"].on{background:var(--p4);color:#1b1150;border-color:var(--p4)}
+.seg.kind button.on{background:var(--ink);color:var(--bg)}
+.row2{display:flex;gap:10px}.row2 > div{flex:1}
+.row2 small{display:block;color:var(--mute);font-weight:800;margin-bottom:4px}
+input[type=date].in-t,input[type=time].in-t{font-size:16px;color-scheme:dark}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.quick button{padding:6px 11px;border-radius:999px;background:var(--card2);font-weight:800;font-size:13px}
+.checks{display:flex;gap:8px;flex-wrap:wrap}
+.checks button{padding:9px 13px;border-radius:999px;background:var(--card);font-weight:800;font-size:14px;border:3px solid transparent}
+.checks button.on{background:var(--amber);color:#2a1a00}
+.photos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.photos .ph{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;background:var(--card)}
+.photos .ph img{width:100%;height:100%;object-fit:cover}
+.photos .ph .rm{position:absolute;top:5px;right:5px;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;font-weight:900}
+.photos .ph.sel{outline:4px solid var(--pink)}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 16px;border-radius:16px;background:var(--card);font-weight:900;font-size:15px}
+.btn.pink{background:var(--pink);color:#fff;box-shadow:0 5px 0 #b8264f}
+.btn.sky{background:var(--sky);color:#06253a;box-shadow:0 5px 0 #2a8fb8}
+.btn.amber{background:var(--amber);color:#2a1a00;box-shadow:0 5px 0 #b87800}
+.btn.green{background:var(--green);color:#063a20;box-shadow:0 5px 0 #1f9c5d}
+.btn.red{background:transparent;color:var(--red);border:3px solid var(--red)}
+.btn.wide{width:100%}
+.btn:active{transform:translateY(3px);box-shadow:none}
+.hint{color:var(--mute);font-size:14px;margin-top:8px}
+.savebar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:var(--bg2);z-index:45;display:flex;justify-content:center}
+.savebar .in{display:flex;gap:10px;max-width:608px;width:100%}
+.savebar .btn{flex:1;font-size:17px;padding:15px}
+.box{background:var(--card);border-radius:18px;padding:14px;margin-top:14px}
+.box h4{margin:0 0 6px;font-size:17px;font-weight:900}
+.box p{margin:6px 0;color:var(--mute);font-size:14.5px}
+.state{display:inline-block;padding:3px 10px;border-radius:999px;font-weight:900;font-size:13px}
+.state.ok{background:var(--green);color:#063a20}.state.no{background:var(--red);color:#fff}.state.mid{background:var(--amber);color:#2a1a00}
+.pick{display:flex;align-items:center;gap:10px;background:var(--card);border-radius:14px;padding:12px;margin-top:8px;width:100%;text-align:left;font-weight:800}
+.pick .bar{width:6px;height:30px;border-radius:4px;flex:none}
+
+/* photo viewer */
+#viewer{position:fixed;inset:0;background:#000;z-index:60;display:flex;align-items:center;justify-content:center}
+#viewer img{max-width:100%;max-height:100%;object-fit:contain;touch-action:pinch-zoom}
+#viewer .vt{position:absolute;top:0;left:0;right:0;display:flex;gap:8px;padding:12px;justify-content:flex-end}
+#viewer .vt a,#viewer .vt button{background:rgba(255,255,255,.18);color:#fff;padding:10px 14px;border-radius:12px;font-weight:800;text-decoration:none}
+#viewer .vn{position:absolute;bottom:20px;left:0;right:0;text-align:center;color:#fff;font-weight:800}
+#toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;font-weight:800;z-index:80;max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="blob1"></div><div class="blob2"></div><div class="blob3"></div>
+    <svg class="bell" viewBox="0 0 100 100" aria-hidden="true">
+      <path d="M50 14c-15 0-25 11-25 27v16l-8 13h66l-8-13V41c0-16-10-27-25-27z" fill="#fff"/>
+      <circle cx="50" cy="78" r="9" fill="#ffb020"/>
+      <rect x="45" y="6" width="10" height="12" rx="5" fill="#fff"/>
+      <path d="M33 42c0-8 5-14 12-16" stroke="#ff4f81" stroke-width="6" stroke-linecap="round" fill="none"/>
+    </svg>
+    <h1>TGP Reminders</h1>
+    <div class="date" id="today"></div>
+    <div class="sum" id="sum"></div>
+  </header>
+  <div id="warn"></div>
+  <main id="main"></main>
+</div>
+
+<button class="fab" id="fab" aria-label="New reminder">+</button>
+<nav><div class="in">
+  <button data-tab="today" class="on"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a7 7 0 0 0-7 7v4l-2 3v1h18v-1l-2-3V9a7 7 0 0 0-7-7zm0 21a3 3 0 0 0 3-3H9a3 3 0 0 0 3 3z"/></svg>Today</button>
+  <button data-tab="list"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="4" height="4" rx="1"/><rect x="9" y="5" width="12" height="2" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="9" y="11" width="12" height="2" rx="1"/><rect x="3" y="16" width="4" height="4" rx="1"/><rect x="9" y="17" width="12" height="2" rx="1"/></svg>Priority list</button>
+  <button data-tab="timeline"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="2" y="5" width="12" height="4" rx="2"/><rect x="7" y="11" width="15" height="4" rx="2"/><rect x="4" y="17" width="8" height="4" rx="2"/></svg>Timeline</button>
+  <button data-tab="settings"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.6 7.6 0 0 0-1.7-1L15 3h-4l-.3 2.9a7.6 7.6 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.5 7.5 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1c.5.4 1.1.7 1.7 1L11 21h4l.3-2.9c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>Settings</button>
+</div></nav>
+
+<!-- editor -->
+<div class="sheet hidden" id="ed">
+  <div class="top"><button class="x" data-close>✕</button><h3 id="edTitle">New reminder</h3><button class="btn" id="edDone" style="padding:9px 12px">✓ Done</button></div>
+  <div class="form">
+    <div class="f"><label>What needs doing?</label><input class="in-t" id="fTitle" maxlength="140" placeholder="e.g. Pay BIR 2550Q, Restock amoxicillin"></div>
+    <div class="f"><label>Priority</label>
+      <div class="seg prio" id="fPrio"><button data-v="1">Urgent</button><button data-v="2">High</button><button data-v="3">Normal</button><button data-v="4">Low</button></div>
+    </div>
+    <div class="f"><label>When</label>
+      <div class="seg kind" id="fKind"><button data-v="deadline">Deadline</button><button data-v="range">Date range</button><button data-v="none">No date</button></div>
+      <div id="kDeadline" class="f">
+        <div class="row2"><div><small>Due date</small><input type="date" class="in-t" id="fDue"></div><div><small>Time (optional)</small><input type="time" class="in-t" id="fDueTime"></div></div>
+        <div class="quick" data-q="due"><button data-d="0">Today</button><button data-d="1">Tomorrow</button><button data-d="3">In 3 days</button><button data-d="7">In 1 week</button><button data-d="14">In 2 weeks</button><button data-d="eom">End of month</button></div>
+      </div>
+      <div id="kRange" class="f hidden">
+        <div class="row2"><div><small>Start working</small><input type="date" class="in-t" id="fStart"></div><div><small>Finish by</small><input type="date" class="in-t" id="fEnd"></div></div>
+        <div class="quick" data-q="range"><button data-d="0,6">This week</button><button data-d="0,13">Next 2 weeks</button><button data-d="7,13">Next week</button><button data-d="month">Rest of month</button></div>
+        <div class="hint" id="rangeHint"></div>
+      </div>
+    </div>
+    <div class="f" id="remindF"><label>Remind me</label>
+      <div class="checks" id="fRemind"><button data-v="0">On the day</button><button data-v="1">1 day before</button><button data-v="3">3 days before</button><button data-v="7">1 week before</button><button data-v="14">2 weeks before</button></div>
+      <div class="hint" id="remindHint"></div>
+    </div>
+    <div class="f"><label>Photos</label>
+      <div class="btns">
+        <button class="btn sky" id="addCam">📷 Take photo</button>
+        <button class="btn" id="addGal">🖼️ From gallery</button>
+      </div>
+      <input type="file" id="inCam" accept="image/*" capture="environment" class="hidden">
+      <input type="file" id="inGal" accept="image/*" multiple class="hidden">
+      <div class="photos" id="fPhotos" style="margin-top:12px"></div>
+    </div>
+    <div class="f"><label>Notes</label><textarea class="in-t" id="fNote" placeholder="Details, amounts, who to call..."></textarea></div>
+    <div class="f" id="calF">
+      <button class="btn amber wide" id="toCal">📅 Also put it in Google Calendar (sure alarm)</button>
+      <div class="hint">Google Calendar always rings on time, even if Android puts this app to sleep. Use it for things you must not miss.</div>
+    </div>
+    <div class="f" id="delF"><button class="btn red wide" id="edDel">Delete this reminder</button></div>
+  </div>
+  <div class="savebar"><div class="in"><button class="btn" data-close>Cancel</button><button class="btn pink" id="edSave">Save</button></div></div>
+</div>
+
+<!-- photos received from share menu -->
+<div class="sheet hidden" id="inbox">
+  <div class="top"><button class="x" data-close>✕</button><h3>Photos received</h3></div>
+  <div class="form">
+    <p class="hint" id="inboxInfo"></p>
+    <div class="photos" id="inboxPhotos"></div>
+    <div class="f"><button class="btn pink wide" id="inboxNew">＋ Make a new reminder with these</button></div>
+    <div class="f"><label>Or add them to a reminder</label><div id="inboxPick"></div></div>
+    <div class="f"><button class="btn red wide" id="inboxDrop">Throw them away</button></div>
+  </div>
+</div>
+
+<div id="viewer" class="hidden"><img id="vImg" alt=""><div class="vt"><a id="vSave" download="photo.jpg">Save</a><button id="vClose">✕ Close</button></div><div class="vn" id="vNum"></div></div>
+<div id="toast" class="hidden"></div>
+
+<script src="core.js"></script>
+<script>
+'use strict';
+const APP_VERSION = '1.0.0';
+const { Store, status, alerts, fireDue, PRIO, ymd, parseDay, addDays, dayDiff, prettyDay, nice12 } = R;
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+let items = [], settings = { morning: '07:30', notify: true }, tab = 'today', listFilter = 'open';
+const urls = new Map();   // photo id -> object URL (thumb)
+let swReg = null;
+
+function toast(msg, ms) { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), ms || 2600); }
+async function thumbUrl(pid) {
+  if (urls.has(pid)) return urls.get(pid);
+  const p = await Store.get('photos', pid);
+  const u = p ? URL.createObjectURL(p.thumb || p.blob) : '';
+  urls.set(pid, u); return u;
+}
+async function fillThumbs(root) {
+  for (const img of root.querySelectorAll('img[data-pid]')) img.src = await thumbUrl(img.dataset.pid);
+}
+
+// ---------- load + render ----------
+async function load() {
+  items = await Store.all('items');
+  settings = Object.assign({ morning: '07:30', notify: true }, await Store.kv('settings', {}));
+}
+const order = (a, b) => (a.prio || 3) - (b.prio || 3) || sortDate(a) - sortDate(b) || (a.created || 0) - (b.created || 0);
+function sortDate(it) {
+  if (it.kind === 'deadline' && it.due) return R.at(it.due, it.dueTime || '23:59').getTime();
+  if (it.kind === 'range' && it.end) return R.at(it.end, '23:59').getTime();
+  return 9e15;
+}
+function cardHtml(it, now) {
+  const st = status(it, now);
+  const P = PRIO[it.prio] || PRIO[3];
+  const cls = { overdue: 'over', today: 'today', now: 'now' }[st.group] || '';
+  let when = '';
+  if (it.kind === 'deadline' && it.due) when = '📌 ' + prettyDay(it.due) + (it.dueTime ? ' · ' + nice12(it.dueTime) : '');
+  if (it.kind === 'range' && it.start) when = '↔ ' + prettyDay(it.start) + ' – ' + prettyDay(it.end);
+  let rb = '';
+  if (it.kind === 'range' && st.group === 'now' || (it.kind === 'range' && st.group === 'today')) {
+    const tot = dayDiff(parseDay(it.start), parseDay(it.end)) + 1, gone = dayDiff(parseDay(it.start), now) + 1;
+    rb = `<div class="rangebar"><i style="width:${Math.min(100, Math.round(gone / tot * 100))}%"></i></div>`;
+  }
+  const ph = it.photos || [];
+  const th = ph.length ? `<div class="thumbs">${ph.slice(0, 4).map(p => `<img data-pid="${esc(p)}" alt="">`).join('')}${ph.length > 4 ? `<div class="more">+${ph.length - 4}</div>` : ''}</div>` : '';
+  return `<div class="card${it.done ? ' done' : ''}" data-id="${esc(it.id)}">
+    <div class="bar" style="background:var(--p${it.prio || 3})"></div>
+    <button class="tick${it.done ? ' on' : ''}" data-tick aria-label="Mark done"></button>
+    <div class="body"><div class="t">${esc(it.title)}</div>
+      <div class="meta"><span class="pill p${it.prio || 3}">${P.name}</span>${it.done ? '' : `<span class="pill ${cls}">${esc(st.text)}</span>`}${when ? `<span class="pill">${esc(when)}</span>` : ''}</div>
+      ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}${rb}${th}
+    </div></div>`;
+}
+const GROUPS = [
+  ['overdue', 'Overdue', 'var(--red)'],
+  ['today', 'Due today', 'var(--amber)'],
+  ['now', 'Work on now (date range open)', 'var(--sky)'],
+  ['soon', 'Coming up (next 2 weeks)', 'var(--lilac)'],
+  ['later', 'Later', 'var(--mute)'],
+  ['nodate', 'No date', 'var(--mute)']
+];
+function renderHeader(now) {
+  $('#today').textContent = R.DAYS[now.getDay()] + ', ' + R.MONTHS[now.getMonth()] + ' ' + now.getDate() + ', ' + now.getFullYear();
+  const c = { overdue: 0, today: 0, now: 0 };
+  items.forEach(it => { const g = status(it, now).group; if (g in c) c[g]++; });
+  const urgent = items.filter(it => !it.done && it.prio === 1).length;
+  let h = '';
+  if (c.overdue) h += `<span class="chip red"><b>${c.overdue}</b> overdue</span>`;
+  if (c.today) h += `<span class="chip amber"><b>${c.today}</b> due today</span>`;
+  if (c.now) h += `<span class="chip sky"><b>${c.now}</b> to work on</span>`;
+  if (urgent) h += `<span class="chip"><b>${urgent}</b> urgent</span>`;
+  if (!h) h = `<span class="chip ok">All clear 🎉</span>`;
+  $('#sum').innerHTML = h;
+  // notification warning
+  let w = '';
+  if (!('Notification' in window)) w = '';
+  else if (Notification.permission === 'default') w = `<div class="warnbar">🔔 Let this app send you reminders.<button id="wOn">Turn on</button></div>`;
+  else if (Notification.permission === 'denied') w = `<div class="warnbar">🔕 Notifications are blocked. Open Settings tab to fix.<button data-go="settings">How</button></div>`;
+  $('#warn').innerHTML = w;
+}
+async function render() {
+  const now = new Date();
+  renderHeader(now);
+  $$('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#fab').classList.toggle('hidden', tab === 'settings');
+  const m = $('#main');
+  if (tab === 'today') {
+    const open = items.filter(i => !i.done);
+    if (!open.length) { m.innerHTML = emptyHtml(); return; }
+    let h = '';
+    GROUPS.forEach(([g, name, col]) => {
+      const list = open.filter(i => status(i, now).group === g).sort(order);
+      if (!list.length) return;
+      h += `<div class="sec"><h2><span class="dot" style="background:${col}"></span>${name}<span class="n">${list.length}</span></h2>${list.map(i => cardHtml(i, now)).join('')}</div>`;
+    });
+    const doneToday = items.filter(i => i.done && i.doneAt && ymd(new Date(i.doneAt)) === ymd(now));
+    if (doneToday.length) h += `<div class="sec"><h2><span class="dot" style="background:var(--green)"></span>Done today<span class="n">${doneToday.length}</span></h2>${doneToday.map(i => cardHtml(i, now)).join('')}</div>`;
+    m.innerHTML = h;
+  } else if (tab === 'list') {
+    const F = [['open', 'All open'], ['1', 'Urgent'], ['2', 'High'], ['3', 'Normal'], ['4', 'Low'], ['photos', 'With photos'], ['done', 'Done']];
+    let list = items.filter(i => listFilter === 'done' ? i.done : !i.done);
+    if (/^[1-4]$/.test(listFilter)) list = list.filter(i => String(i.prio) === listFilter);
+    if (listFilter === 'photos') list = list.filter(i => (i.photos || []).length);
+    list.sort(listFilter === 'done' ? (a, b) => (b.doneAt || 0) - (a.doneAt || 0) : order);
+    m.innerHTML = `<div class="filters">${F.map(([k, n]) => `<button data-f="${k}" class="${listFilter === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="sec">${list.length ? list.map(i => cardHtml(i, now)).join('') : '<div class="empty">Nothing here.</div>'}</div>`;
+  } else if (tab === 'timeline') {
+    m.innerHTML = timelineHtml(now);
+    const sc = m.querySelector('.tl'); if (sc) sc.scrollLeft = 0;
+  } else {
+    m.innerHTML = settingsHtml();
+    paintSettings();
+  }
+  fillThumbs(m);
+}
+function emptyHtml() {
+  return `<div class="empty"><svg width="140" height="120" viewBox="0 0 140 120"><circle cx="70" cy="62" r="52" fill="#1b2650"/><circle cx="104" cy="30" r="14" fill="#ffb020"/><circle cx="30" cy="96" r="8" fill="#5cd3ff"/><path d="M48 64l15 15 30-32" stroke="#3ee08f" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div class="big">Nothing to do. Nice!</div>Tap the pink <b>+</b> to add a reminder.<br>You can also share photos to this app from your Gallery.</div>`;
+}
+function timelineHtml(now) {
+  const N = 35, W = 38, start = parseDay(ymd(now));
+  const open = items.filter(i => !i.done && i.kind !== 'none' && (i.due || i.start)).sort((a, b) => sortDate(a) - sortDate(b));
+  let days = '';
+  for (let k = 0; k < N; k++) {
+    const d = addDays(start, k);
+    days += `<div class="tl-day${d.getDay() === 0 ? ' wk' : ''}${k === 0 ? ' td' : ''}">${R.DAYS[d.getDay()].slice(0, 2)}<b>${d.getDate()}</b>${d.getDate() === 1 || k === 0 ? R.MONTHS[d.getMonth()] : '&nbsp;'}</div>`;
+  }
+  let rows = '';
+  open.forEach(it => {
+    const col = `var(--p${it.prio || 3})`;
+    let shape = '';
+    if (it.kind === 'deadline') {
+      const k = dayDiff(start, parseDay(it.due));
+      const kk = Math.max(0, Math.min(N - 1, k));
+      shape = `<div class="tl-dia" style="left:${kk * W + 9}px;background:${k < 0 ? 'var(--red)' : col}"></div>`;
+    } else {
+      let a = dayDiff(start, parseDay(it.start)), b = dayDiff(start, parseDay(it.end));
+      if (b < 0) { a = b = 0; }
+      a = Math.max(0, a); b = Math.min(N - 1, b);
+      shape = `<div class="tl-bar" style="left:${a * W + 4}px;width:${(b - a + 1) * W - 8}px;background:${dayDiff(start, parseDay(it.end)) < 0 ? 'var(--red)' : col}"></div>`;
+    }
+    const st = status(it, now);
+    rows += `<div class="tl-row" data-id="${esc(it.id)}"><div class="tl-lbl">${esc(it.title)} <span style="color:var(--mute);font-weight:700">· ${esc(st.text)}</span></div>${shape}</div>`;
+  });
+  if (!open.length) return `<div class="empty">No dated reminders yet.<br>Add one with a deadline or a date range to see it here.</div>`;
+  return `<div class="hint" style="margin-top:14px">Next 5 weeks. ◆ = deadline, bar = date range you can work within. Swipe sideways.</div>
+    <div class="tl"><div class="tl-in" style="width:${N * W}px"><div class="tl-today" style="left:0"></div><div class="tl-days">${days}</div>${rows}</div></div>`;
+}
+
+// ---------- settings ----------
+function settingsHtml() {
+  return `<div class="box"><h4>🔔 Notifications <span id="nState" class="state"></span></h4>
+      <p id="nText"></p>
+      <div class="btns" style="margin-top:10px"><button class="btn pink" id="nOn">Turn on notifications</button><button class="btn" id="nTest">Send a test</button></div>
+    </div>
+    <div class="box"><h4>⏰ Morning reminder time</h4>
+      <p>Reminders for "due today", "due in 3 days", "start today" and so on arrive at this time.</p>
+      <input type="time" class="in-t" id="sMorning" value="${esc(settings.morning)}" style="max-width:180px">
+    </div>
+    <div class="box"><h4>📱 How reliable are the alerts?</h4>
+      <p><b>Install it first:</b> Chrome menu ⋮ → <b>Add to Home screen</b> / <b>Install app</b>. <span id="instState"></span></p>
+      <p><b>When you open the app</b> (or it is open in the background), alerts come right on time.</p>
+      <p><b>When the app is closed,</b> Android only lets it wake up a few times a day to check. <span id="bgState"></span> So an alert can come a few hours late.</p>
+      <p><b>For must-not-miss deadlines</b> (BIR, permits, supplier payments), tap <b>"Also put it in Google Calendar"</b> in the reminder. Google Calendar always rings on time.</p>
+      <p>Tip: in Android Settings → Apps → Chrome → Battery, choose <b>Unrestricted</b> so Android does not block the background checks.</p>
+      <div class="btns" style="margin-top:8px"><button class="btn amber" id="installBtn" ${window.__installEvt ? '' : 'disabled style="opacity:.5"'}>Install app</button></div>
+    </div>
+    <div class="box"><h4>🖼️ Sending photos to the app</h4>
+      <p>In a reminder: <b>Take photo</b> or <b>From gallery</b>.</p>
+      <p>From anywhere else (Gallery, Messenger, Viber, camera): tap <b>Share</b> → <b>Reminders</b>. The app opens and asks which reminder they belong to. (Works after the app is installed.)</p>
+    </div>
+    <div class="box"><h4>💾 Backup</h4>
+      <p>Everything (reminders and photos) is saved only on this phone. Make a backup file now and then, or before changing phones.</p>
+      <div class="btns" style="margin-top:8px"><button class="btn sky" id="bExport">Save backup file</button><button class="btn" id="bImport">Load a backup</button></div>
+      <input type="file" id="bFile" accept=".json,application/json" class="hidden">
+      <p id="bInfo"></p>
+    </div>
+    <p class="hint" style="text-align:center;margin:20px 0">TGP Reminders v${APP_VERSION} · <span id="lastChk"></span></p>`;
+}
+async function paintSettings() {
+  const st = $('#nState'), tx = $('#nText');
+  if (!('Notification' in window)) { st.className = 'state no'; st.textContent = 'Not available'; tx.textContent = 'This browser cannot show notifications. Open the app in Chrome.'; }
+  else if (Notification.permission === 'granted') { st.className = 'state ok'; st.textContent = 'On'; tx.textContent = 'Reminders will pop up on this phone.'; $('#nOn').classList.add('hidden'); }
+  else if (Notification.permission === 'denied') { st.className = 'state no'; st.textContent = 'Blocked'; tx.innerHTML = 'You blocked them before. Fix: Chrome → ⋮ → Settings → Site settings → Notifications → find this site → <b>Allow</b>. (If installed: long-press the app icon → App info → Notifications → On.)'; $('#nOn').classList.add('hidden'); }
+  else { st.className = 'state mid'; st.textContent = 'Off'; tx.textContent = 'Tap the pink button and choose Allow.'; }
+  const standalone = matchMedia('(display-mode: standalone)').matches;
+  $('#instState').innerHTML = standalone ? '<span class="state ok">Installed</span>' : '<span class="state mid">Not installed yet</span>';
+  let bg = '<span class="state mid">Background checks: not available</span>';
+  try {
+    if (swReg && swReg.periodicSync) {
+      const tags = await swReg.periodicSync.getTags();
+      bg = tags.includes('check-reminders') ? '<span class="state ok">Background checks: ON</span>' : '<span class="state mid">Background checks: waiting (install the app first)</span>';
+    }
+  } catch (e) {}
+  $('#bgState').innerHTML = bg;
+  const lc = await Store.kv('lastCheck', 0);
+  $('#lastChk').textContent = lc ? 'Last check ' + new Date(lc).toLocaleString() : '';
+  const n = items.reduce((a, i) => a + (i.photos || []).length, 0);
+  $('#bInfo').textContent = items.length + ' reminders, ' + n + ' photos on this phone.';
+}
+async function askNotify() {
+  if (!('Notification' in window)) { toast('Notifications are not available here. Use Chrome.'); return; }
+  const p = await Notification.requestPermission();
+  if (p === 'granted') { await setupBackground(); toast('Notifications are on ✓'); check(); }
+  else toast('Notifications were not allowed');
+  render();
+}
+async function setupBackground() {
+  try {
+    if (!swReg || !swReg.periodicSync) return;
+    const perm = await navigator.permissions.query({ name: 'periodic-background-sync' });
+    if (perm.state === 'granted') await swReg.periodicSync.register('check-reminders', { minInterval: 3 * 3600e3 });
+  } catch (e) {}
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+}
+
+// ---------- editor ----------
+let ed = null; // working copy
+function setSeg(id, v) { $$(id + ' button').forEach(b => b.classList.toggle('on', b.dataset.v === String(v))); }
+function openEditor(it, extraPhotos) {
+  const now = new Date();
+  ed = it ? JSON.parse(JSON.stringify(it)) : { id: uid('r'), title: '', note: '', prio: 3, kind: 'deadline', due: ymd(addDays(now, 7)), dueTime: '', start: ymd(now), end: ymd(addDays(now, 6)), remind: [0, 1, 3], photos: [], done: false, created: Date.now(), _new: true };
+  ed.photos = ed.photos || [];
+  ed._added = [];   // photo ids added in this session (removed again on cancel)
+  ed._removed = [];
+  $('#edTitle').textContent = it ? 'Edit reminder' : 'New reminder';
+  $('#fTitle').value = ed.title; $('#fNote').value = ed.note || '';
+  $('#fDue').value = ed.due || ''; $('#fDueTime').value = ed.dueTime || '';
+  $('#fStart').value = ed.start || ymd(now); $('#fEnd').value = ed.end || ymd(addDays(now, 6));
+  setSeg('#fPrio', ed.prio); setSeg('#fKind', ed.kind);
+  $$('#fRemind button').forEach(b => b.classList.toggle('on', (ed.remind || []).includes(+b.dataset.v)));
+  $('#delF').classList.toggle('hidden', !!ed._new);
+  $('#edDone').classList.toggle('hidden', !!ed._new);
+  $('#edDone').textContent = ed.done ? '↺ Not done' : '✓ Done';
+  kindUi();
+  if (extraPhotos) { ed.photos.push(...extraPhotos); ed._added.push(...extraPhotos); }
+  paintPhotos();
+  $('#ed').classList.remove('hidden'); $('#ed').scrollTop = 0;
+  if (!it) setTimeout(() => $('#fTitle').focus(), 50);
+  history.pushState({ sheet: 'ed' }, '');
+}
+function kindUi() {
+  const k = ed.kind;
+  $('#kDeadline').classList.toggle('hidden', k !== 'deadline');
+  $('#kRange').classList.toggle('hidden', k !== 'range');
+  $('#remindF').classList.toggle('hidden', k === 'none');
+  $('#calF').classList.toggle('hidden', k === 'none');
+  $('#remindHint').textContent = k === 'range'
+    ? 'You also get an alert the morning the range starts, the day before it ends, and on the last day.'
+    : 'Alerts come at ' + nice12(settings.morning) + ' (change in Settings). With a time set, you also get one 1 hour before and at the time.';
+  const s = $('#fStart').value, e = $('#fEnd').value;
+  $('#rangeHint').textContent = s && e ? (e < s ? '⚠️ Finish date is before the start date.' : (dayDiff(parseDay(s), parseDay(e)) + 1) + ' days to work on it.') : '';
+}
+async function paintPhotos() {
+  const box = $('#fPhotos');
+  box.innerHTML = ed.photos.map((p, i) => `<div class="ph" data-i="${i}"><img data-pid="${esc(p)}" alt=""><button class="rm" data-rm="${i}">✕</button></div>`).join('');
+  fillThumbs(box);
+}
+async function shrink(file, max, q) {
+  let bmp;
+  try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); }
+  catch (e) { bmp = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); }); }
+  const w = bmp.width, h = bmp.height, s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(r, 'image/jpeg', q));
+}
+async function savePhotoFile(file) {
+  const blob = await shrink(file, 1800, 0.85), thumb = await shrink(file, 300, 0.7);
+  const id = uid('p');
+  await Store.put('photos', { id, blob, thumb, at: Date.now() });
+  return id;
+}
+async function addFiles(files) {
+  if (!files || !files.length) return;
+  toast('Adding ' + files.length + (files.length === 1 ? ' photo…' : ' photos…'), 1500);
+  for (const f of files) {
+    try { const id = await savePhotoFile(f); ed.photos.push(id); ed._added.push(id); } catch (e) { toast('Could not read one photo'); }
+  }
+  paintPhotos();
+}
+function readForm() {
+  ed.title = $('#fTitle').value.trim(); ed.note = $('#fNote').value.trim();
+  ed.due = $('#fDue').value; ed.dueTime = $('#fDueTime').value;
+  ed.start = $('#fStart').value; ed.end = $('#fEnd').value;
+  ed.remind = $$('#fRemind button.on').map(b => +b.dataset.v);
+}
+async function saveEditor() {
+  readForm();
+  if (!ed.title) { toast('Type what needs doing first'); $('#fTitle').focus(); return; }
+  if (ed.kind === 'deadline' && !ed.due) { toast('Pick a due date'); return; }
+  if (ed.kind === 'range') {
+    if (!ed.start || !ed.end) { toast('Pick start and finish dates'); return; }
+    if (ed.end < ed.start) { toast('Finish date is before the start date'); return; }
+  }
+  for (const p of ed._removed) await Store.del('photos', p);
+  const it = Object.assign({}, ed); delete it._new; delete it._added; delete it._removed;
+  it.modified = Date.now();
+  await Store.put('items', it);
+  const wasNew = ed._new; ed = null; back();
+  await load(); render(); check();
+  toast(wasNew ? 'Reminder saved ✓' : 'Changes saved ✓');
+}
+async function cancelEditor() {
+  if (ed) for (const p of ed._added) await Store.del('photos', p);
+  ed = null;
+}
+function gcalLink() {
+  readForm();
+  const t = encodeURIComponent((ed.prio === 1 ? '[URGENT] ' : ed.prio === 2 ? '[HIGH] ' : '') + (ed.title || 'Reminder'));
+  const d = encodeURIComponent((ed.note || '') + '\n\n(from TGP Reminders)');
+  let dates;
+  const compact = s => s.replace(/-/g, '');
+  if (ed.kind === 'deadline') {
+    if (ed.dueTime) {
+      const a = R.at(ed.due, ed.dueTime), b = new Date(a.getTime() + 30 * 60e3);
+      const f = x => ymd(x).replace(/-/g, '') + 'T' + R.pad(x.getHours()) + R.pad(x.getMinutes()) + '00';
+      dates = f(a) + '/' + f(b);
+    } else dates = compact(ed.due) + '/' + compact(ymd(addDays(parseDay(ed.due), 1)));
+  } else dates = compact(ed.start) + '/' + compact(ymd(addDays(parseDay(ed.end), 1)));
+  return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${t}&dates=${dates}&details=${d}&ctz=Asia/Manila`;
+}
+
+// ---------- photo viewer ----------
+let vList = [], vIdx = 0, vUrl = '';
+async function openViewer(list, i) {
+  vList = list; vIdx = i; await showV();
+  $('#viewer').classList.remove('hidden'); history.pushState({ sheet: 'viewer' }, '');
+}
+async function showV() {
+  if (vUrl) URL.revokeObjectURL(vUrl);
+  const p = await Store.get('photos', vList[vIdx]);
+  vUrl = p ? URL.createObjectURL(p.blob) : '';
+  $('#vImg').src = vUrl; $('#vSave').href = vUrl; $('#vSave').download = 'reminder-photo-' + (vIdx + 1) + '.jpg';
+  $('#vNum').textContent = vList.length > 1 ? (vIdx + 1) + ' of ' + vList.length + ' · swipe' : '';
+}
+(() => {
+  let x0 = null;
+  $('#viewer').addEventListener('touchstart', e => { if (e.touches.length === 1) x0 = e.touches[0].clientX; }, { passive: true });
+  $('#viewer').addEventListener('touchend', e => {
+    if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 60 && vList.length > 1) { vIdx = (vIdx + (dx < 0 ? 1 : -1) + vList.length) % vList.length; showV(); }
+  });
+})();
+
+// ---------- inbox (photos shared to the app) ----------
+let inboxRows = [];
+async function checkInbox() {
+  if (!$('#inbox').classList.contains('hidden')) return;
+  inboxRows = await Store.all('inbox');
+  if (!inboxRows.length) return;
+  const ph = inboxRows.filter(r => r.blob);
+  const txt = inboxRows.map(r => r.text).filter(Boolean)[0] || '';
+  $('#inboxInfo').textContent = ph.length ? ph.length + (ph.length === 1 ? ' photo' : ' photos') + ' came in from your phone.' + (txt ? ' Text: "' + txt + '"' : '') : 'Text came in: "' + txt + '"';
+  const box = $('#inboxPhotos'); box.innerHTML = '';
+  for (const r of ph) { const u = URL.createObjectURL(r.blob); box.insertAdjacentHTML('beforeend', `<div class="ph"><img src="${u}" alt=""></div>`); }
+  const open = items.filter(i => !i.done).sort(order);
+  $('#inboxPick').innerHTML = open.length ? open.map(i => `<button class="pick" data-pick="${esc(i.id)}"><span class="bar" style="background:var(--p${i.prio || 3})"></span>${esc(i.title)}</button>`).join('') : '<p class="hint">No open reminders yet.</p>';
+  $('#inbox').classList.remove('hidden');
+  history.pushState({ sheet: 'inbox' }, '');
+}
+async function inboxToPhotos() {
+  const ids = [];
+  for (const r of inboxRows) if (r.blob) { try { ids.push(await savePhotoFile(r.blob)); } catch (e) {} }
+  const txt = inboxRows.map(r => r.text).filter(Boolean)[0] || '';
+  await Store.clear('inbox'); inboxRows = [];
+  return { ids, txt };
+}
+
+// ---------- notifications check ----------
+async function check() {
+  try {
+    if (!('Notification' in window) || Notification.permission !== 'granted' || !swReg) return;
+    await fireDue(swReg);
+  } catch (e) {}
+}
+
+// ---------- events ----------
+function closeSheets() { $$('.sheet').forEach(s => s.classList.add('hidden')); $('#viewer').classList.add('hidden'); }
+window.addEventListener('popstate', () => {
+  if (!$('#viewer').classList.contains('hidden')) { $('#viewer').classList.add('hidden'); return; }
+  if (!$('#ed').classList.contains('hidden')) cancelEditor();
+  closeSheets();
+});
+function back() { history.back(); }
+document.addEventListener('click', async e => {
+  const t = e.target.closest('button,a,.card,.tl-row,.ph');
+  if (!t) return;
+  if (t.matches('[data-close]')) { back(); return; }
+  if (t.dataset.tab) { tab = t.dataset.tab; render(); scrollTo(0, 0); return; }
+  if (t.dataset.go) { tab = t.dataset.go; render(); return; }
+  if (t.id === 'wOn' || t.id === 'nOn') { askNotify(); return; }
+  if (t.id === 'nTest') {
+    if (Notification.permission !== 'granted') { askNotify(); return; }
+    swReg.showNotification('TGP Reminders test 🔔', { body: 'This is how your reminders will look.', icon: 'icons/icon-192.png', badge: 'icons/badge-96.png', vibrate: [200, 100, 200], tag: 'test' });
+    return;
+  }
+  if (t.id === 'installBtn' && window.__installEvt) { window.__installEvt.prompt(); return; }
+  if (t.dataset.f) { listFilter = t.dataset.f; render(); return; }
+  if (t.matches('[data-tick]')) {
+    e.stopPropagation();
+    const it = items.find(i => i.id === t.closest('.card').dataset.id); if (!it) return;
+    it.done = !it.done; it.doneAt = it.done ? Date.now() : null; it.modified = Date.now();
+    await Store.put('items', it); render();
+    toast(it.done ? 'Done ✓ Nice work!' : 'Back on the list');
+    return;
+  }
+  if (t.classList.contains('card') || t.classList.contains('tl-row')) {
+    const ti = e.target.closest('.thumbs img');
+    const it = items.find(i => i.id === t.dataset.id); if (!it) return;
+    if (ti) { const all = it.photos; openViewer(all, Math.max(0, all.indexOf(ti.dataset.pid))); return; }
+    openEditor(it); return;
+  }
+  // editor
+  if (t.closest('#fPrio')) { ed.prio = +t.dataset.v; setSeg('#fPrio', ed.prio); return; }
+  if (t.closest('#fKind')) { ed.kind = t.dataset.v; setSeg('#fKind', ed.kind); kindUi(); return; }
+  if (t.closest('#fRemind')) { t.classList.toggle('on'); return; }
+  if (t.closest('.quick')) {
+    const q = t.parentElement.dataset.q, d = t.dataset.d, now = new Date();
+    if (q === 'due') $('#fDue').value = d === 'eom' ? ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0)) : ymd(addDays(now, +d));
+    else if (d === 'month') { $('#fStart').value = ymd(now); $('#fEnd').value = ymd(new Date(now.getFullYear(), now.getMonth() + 1, 0)); }
+    else { const [a, b] = d.split(',').map(Number); $('#fStart').value = ymd(addDays(now, a)); $('#fEnd').value = ymd(addDays(now, b)); }
+    kindUi(); return;
+  }
+  if (t.id === 'addCam') { $('#inCam').click(); return; }
+  if (t.id === 'addGal') { $('#inGal').click(); return; }
+  if (t.dataset.rm != null) {
+    e.stopPropagation();
+    const i = +t.dataset.rm, pid = ed.photos[i];
+    ed.photos.splice(i, 1);
+    if (ed._added.includes(pid)) { ed._added = ed._added.filter(x => x !== pid); await Store.del('photos', pid); } else ed._removed.push(pid);
+    paintPhotos(); return;
+  }
+  if (t.classList.contains('ph') && t.closest('#fPhotos')) { openViewer(ed.photos.slice(), +t.dataset.i); return; }
+  if (t.id === 'edSave') { saveEditor(); return; }
+  if (t.id === 'edDone') {
+    readForm(); ed.done = !ed.done; ed.doneAt = ed.done ? Date.now() : null;
+    if (!ed.title) { toast('Type what needs doing first'); return; }
+    await saveEditor(); return;
+  }
+  if (t.id === 'edDel') {
+    if (!confirm('Delete "' + (ed.title || 'this reminder') + '" and its photos?')) return;
+    for (const p of ed.photos.concat(ed._removed)) await Store.del('photos', p);
+    await Store.del('items', ed.id); ed._added = []; ed = null;
+    back(); await load(); render(); toast('Deleted'); return;
+  }
+  if (t.id === 'toCal') { window.open(gcalLink(), '_blank'); return; }
+  if (t.id === 'vClose') { back(); return; }
+  // inbox
+  if (t.id === 'inboxNew') {
+    const { ids, txt } = await inboxToPhotos();
+    $('#inbox').classList.add('hidden'); history.replaceState(null, '');
+    openEditor(null, ids); if (txt) $('#fNote').value = txt;
+    // these photos came from the share sheet: keep them if the editor is cancelled? no -> treat as added (cancel deletes)
+    return;
+  }
+  if (t.dataset.pick) {
+    const it = items.find(i => i.id === t.dataset.pick); if (!it) return;
+    const { ids, txt } = await inboxToPhotos();
+    it.photos = (it.photos || []).concat(ids);
+    if (txt) it.note = (it.note ? it.note + '\n' : '') + txt;
+    it.modified = Date.now(); await Store.put('items', it);
+    back(); await load(); render(); toast(ids.length + ' photo' + (ids.length === 1 ? '' : 's') + ' added to "' + it.title + '"');
+    return;
+  }
+  if (t.id === 'inboxDrop') { await Store.clear('inbox'); inboxRows = []; back(); toast('Thrown away'); return; }
+  // backup
+  if (t.id === 'bExport') { exportBackup(); return; }
+  if (t.id === 'bImport') { $('#bFile').click(); return; }
+});
+$('#fab').addEventListener('click', () => openEditor(null));
+$('#inCam').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+$('#inGal').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value = ''; });
+['#fStart', '#fEnd'].forEach(s => $(s).addEventListener('change', () => ed && kindUi()));
+document.addEventListener('change', async e => {
+  if (e.target.id === 'sMorning') { settings.morning = e.target.value || '07:30'; await Store.setKv('settings', settings); toast('Morning time saved: ' + nice12(settings.morning)); }
+  if (e.target.id === 'bFile' && e.target.files[0]) { importBackup(e.target.files[0]); e.target.value = ''; }
+});
+$('#vImg').addEventListener('click', e => e.stopPropagation());
+
+// ---------- backup ----------
+const toData = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
+async function exportBackup() {
+  toast('Making backup…', 1500);
+  const photos = [];
+  for (const p of await Store.all('photos')) photos.push({ id: p.id, at: p.at, blob: await toData(p.blob), thumb: p.thumb ? await toData(p.thumb) : null });
+  const data = { app: 'tgp-reminders', version: APP_VERSION, savedAt: new Date().toISOString(), settings, items: await Store.all('items'), photos };
+  const b = new Blob([JSON.stringify(data)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'TGP-Reminders-backup-' + ymd(new Date()) + '.json'; a.click();
+  toast('Backup saved to Downloads ✓');
+}
+async function importBackup(file) {
+  try {
+    const data = JSON.parse(await file.text());
+    if (data.app !== 'tgp-reminders') throw new Error('not ours');
+    if (!confirm('Load ' + data.items.length + ' reminders and ' + data.photos.length + ' photos from this backup? Reminders with the same id on this phone are replaced; others are kept.')) return;
+    for (const p of data.photos) await Store.put('photos', { id: p.id, at: p.at, blob: await (await fetch(p.blob)).blob(), thumb: p.thumb ? await (await fetch(p.thumb)).blob() : null });
+    for (const it of data.items) await Store.put('items', it);
+    urls.clear(); await load(); render(); toast('Backup loaded ✓');
+  } catch (e) { toast('That file is not a TGP Reminders backup'); }
+}
+
+// ---------- start ----------
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__installEvt = e; if (tab === 'settings') render(); });
+(async () => {
+  await load(); render();
+  if ('serviceWorker' in navigator) {
+    try { await navigator.serviceWorker.register('sw.js'); swReg = await navigator.serviceWorker.ready; } catch (e) {}
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data && e.data.open) { const it = items.find(i => i.id === e.data.open); if (it) openEditor(it); } });
+  }
+  if ('Notification' in window && Notification.permission === 'granted') await setupBackground();
+  check();
+  const m = location.hash.match(/item=([^&]+)/);
+  if (m) { const it = items.find(i => i.id === decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); if (it) openEditor(it); }
+  if (/shared=1/.test(location.search)) history.replaceState(null, '', location.pathname);
+  await checkInbox();
+  setInterval(() => { if (!document.hidden) { check(); renderHeader(new Date()); } }, 30000);
+  document.addEventListener('visibilitychange', async () => { if (!document.hidden) { await load(); render(); check(); checkInbox(); } });
+})();
+</script>
+</body>
+</html>
